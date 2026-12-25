@@ -1,0 +1,67 @@
+{
+  "upload_and_clean": {
+    "cost": 5,
+    "charged": "on_success",
+    "refundable": false
+  },
+  "lookup_table_upload": {
+    "cost": 2,
+    "charged": "on_success",
+    "refundable": false
+  },
+  "train_up_to_10000_rows": {
+    "cost": 10,
+    "max_rows": 10000,
+    "charged": "at_start",
+    "refundable": true
+  },
+  "train_10001_to_50000_rows": {
+    "cost": 15,
+    "min_rows": 10001,
+    "max_rows": 50000,
+    "charged": "at_start",
+    "refundable": true
+  },
+  "predict_single": {
+    "cost": 1,
+    "charged": "on_prediction",
+    "refundable": false
+  },
+  "predict_batch": {
+    "cost_per_chunk": 1,
+    "rows_per_chunk": 500,
+    "min_cost": 1,
+    "charged": "at_start",
+    "refundable": true
+  },
+  "predict_what_if": {
+    "cost_per_scenario": 1,
+    "charged": "at_start",
+    "refundable": true
+  },
+  "charts": {
+    "cost": 0,
+    "charged": "never",
+    "refundable": false
+  },
+  "results": {
+    "cost": 0,
+    "charged": "never",
+    "refundable": false
+  },
+  "history": {
+    "cost": 0,
+    "charged": "never",
+    "refundable": false
+  },
+  "plan": {
+    "cost": 0,
+    "charged": "never",
+    "refundable": false
+  },
+  "profile": {
+    "cost": 0,
+    "charged": "never",
+    "refundable": false
+  }
+}

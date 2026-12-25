@@ -1,0 +1,30 @@
+{
+  "functions": {
+    "lookup": ["VLOOKUP", "HLOOKUP", "XLOOKUP", "INDEX", "MATCH"],
+    "logic": ["IF", "IFS", "IFERROR", "AND", "OR", "NOT", "ISBLANK"],
+    "math": [
+      "SUM",
+      "AVERAGE",
+      "MIN",
+      "MAX",
+      "COUNT",
+      "COUNTIF",
+      "SUMIF",
+      "AVERAGEIF",
+      "SUMPRODUCT",
+      "ROUND",
+      "ABS",
+      "POWER",
+      "MOD"
+    ]
+  },
+  "operators": ["+", "-", "*", "/", "^", "&", "=", "<>", "<", "<=", ">", ">="],
+  "errors": ["#N/A", "#VALUE!", "#DIV/0!", "#REF!", "#NAME?"],
+  "limits": {
+    "max_length": 500,
+    "max_nesting_levels": 20,
+    "max_calls": 200,
+    "timeout_seconds": 5,
+    "max_lookup_rows": 50000
+  }
+}

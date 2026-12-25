@@ -1,0 +1,65 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
+
+
+class AppError(Exception):
+    def __init__(self, status_code: int, code: str, message: str, fix: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.fix = fix
+
+
+def error_response(status_code: int, code: str, message: str, fix: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"code": code, "message": message, "fix": fix},
+    )
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
+        return error_response(exc.status_code, exc.code, exc.message, exc.fix)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = "NOT_FOUND" if exc.status_code == 404 else f"HTTP_{exc.status_code}"
+        detail = exc.detail if isinstance(exc.detail, str) else "Request could not be completed."
+        fix = (
+            "Check the URL and try again."
+            if exc.status_code == 404
+            else "Review the request and try again."
+        )
+        return error_response(exc.status_code, code, detail, fix)
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(
+        _request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        first = exc.errors()[0] if exc.errors() else None
+        message = first["msg"] if first else "Invalid request."
+        return error_response(
+            422,
+            "VALIDATION_ERROR",
+            message,
+            "Check the request fields and try again.",
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
+        # Log only the exception type so request payloads and personal data stay out of logs.
+        logger.error("Unhandled exception: %s", type(exc).__name__)
+        return error_response(
+            500,
+            "INTERNAL_ERROR",
+            "An unexpected error occurred.",
+            "Please try again in a moment.",
+        )

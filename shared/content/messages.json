@@ -1,0 +1,54 @@
+{
+  "file_errors": {
+    "WRONG_FORMAT": {
+      "message": "This file type is not supported.",
+      "fix": "Export your sheet as CSV or Excel (.csv, .xlsx) and try again."
+    },
+    "FILE_TOO_LARGE": {
+      "message": "This file is {size_mb} MB. The limit is {limit_mb} MB.",
+      "fix": "Remove unused columns or old rows, then upload again."
+    },
+    "TOO_MANY_ROWS": {
+      "message": "This file has {row_count} rows. The limit is {limit_rows}.",
+      "fix": "Keep the most recent {limit_rows} rows."
+    },
+    "TOO_FEW_ROWS": {
+      "message": "Only {row_count} usable rows were found. At least {min_rows} are needed.",
+      "fix": "Add more records or remove rows with empty labels."
+    },
+    "NO_USABLE_LABEL": {
+      "message": "We could not find a column that is filled in for enough rows to predict.",
+      "fix": "Check that your target column has values for most rows."
+    },
+    "NO_USABLE_COLUMNS": {
+      "message": "We found no number or category columns.",
+      "fix": "Make sure the sheet has a header row and data below it."
+    }
+  },
+  "status": {
+    "SERVER_WAKING_UP": "Waking up the server. The first request can take up to a minute.",
+    "TRAINING": "Training your model. This usually takes under a minute.",
+    "SMALL_DATASET": "Your dataset is small ({row_count} rows). Results may be unreliable.",
+    "UNBALANCED_CLASSES": "One class has far fewer rows than the others. Accuracy may look better than it is.",
+    "FREE_LIMIT_REACHED": "You have used your analysis for today. The next one is available in {time_left}. Premium gives 3 analyses per day.",
+    "RETENTION_CLOCK": "Your model and data will be deleted in {time_left}.",
+    "EXPIRED_DATA": "Your analysis has expired and its data was deleted. Upload your file again to start a new one.",
+    "PAYMENT_SUBMITTED": "Request received. We review payments within 24 hours.",
+    "PAYMENT_REJECTED": "We could not match your payment. Please check the transaction ID and submit again.",
+    "SUSPENDED_ACCOUNT": "Your account is suspended. Please contact the FocusDA team."
+  },
+  "empty_states": {
+    "history": "Your saved reports will appear here.",
+    "payments": "Nothing to review right now.",
+    "workspace": "Upload a CSV or Excel file to begin."
+  },
+  "ui": {
+    "login_invalid": "Email or password is incorrect.",
+    "step_locked": "Finish the previous step first",
+    "model_expired": "Your model has expired",
+    "history_premium_only": "Saved history is a Premium feature",
+    "outside_defined_ranges": "Outside defined ranges",
+    "dates_dashboard_only": "Dates are used in the dashboard only.",
+    "ranges_overlap": "Ranges must not overlap."
+  }
+}

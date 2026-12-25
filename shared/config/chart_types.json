@@ -1,0 +1,55 @@
+{
+  "types": [
+    "column",
+    "stacked_column",
+    "stacked_column_100",
+    "bar",
+    "stacked_bar",
+    "waterfall",
+    "line",
+    "area",
+    "scatter",
+    "donut",
+    "histogram",
+    "box"
+  ],
+  "rules": {
+    "one_numeric": {
+      "recommended": "histogram",
+      "allowed": ["histogram", "box"]
+    },
+    "one_category": {
+      "recommended": "bar",
+      "allowed": ["bar", "column", "donut"]
+    },
+    "two_numeric": {
+      "recommended": "scatter",
+      "allowed": ["scatter"]
+    },
+    "category_and_numeric": {
+      "recommended": "bar",
+      "allowed": ["bar", "column", "box", "waterfall", "donut"]
+    },
+    "two_categories": {
+      "recommended": "stacked_bar",
+      "allowed": ["stacked_bar", "stacked_column", "stacked_column_100"]
+    },
+    "date_and_numeric": {
+      "recommended": "line",
+      "allowed": ["line", "area", "bar", "column"]
+    }
+  },
+  "grouping": {
+    "max_categories": 12,
+    "top_categories": 11,
+    "donut_max_slices": 6,
+    "donut_top_slices": 5,
+    "other_label": "Other",
+    "date_granularities": ["day", "month", "year"]
+  },
+  "options": {
+    "formats": ["number", "percent", "currency"],
+    "decimals": [0, 1, 2],
+    "legend_positions": ["top", "bottom", "left", "right", "none"]
+  }
+}
