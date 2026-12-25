@@ -163,6 +163,120 @@ a:hover {
   max-width: 480px;
 }
 
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.field-label {
+  font-size: var(--text-small-size);
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.field-input {
+  min-height: var(--layout-touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-family);
+  font-size: var(--text-body-size);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  background-color: var(--color-white);
+}
+
+.field-input:focus {
+  border-color: var(--color-teal);
+}
+
+.field-input-error {
+  border-color: var(--color-error);
+}
+
+.field-error {
+  font-size: var(--text-small-size);
+  color: var(--color-error);
+}
+
+.helper-text {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small-size);
+  color: var(--color-ink);
+}
+
+.status-text {
+  padding: var(--space-4);
+  font-size: var(--text-body-size);
+  color: var(--color-navy);
+}
+
+.btn {
+  min-height: var(--layout-touch-target-min);
+  min-width: 96px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  font-family: var(--font-family);
+  font-size: var(--text-body-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-primary {
+  background-color: var(--color-teal);
+  border: 1px solid var(--color-teal);
+  color: var(--color-white);
+}
+
+.btn-secondary {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-teal);
+  color: var(--color-teal);
+}
+
+.banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-small-size);
+  border: 1px solid var(--color-line);
+}
+
+.banner-error {
+  border-color: var(--color-error);
+  color: var(--color-error);
+  background-color: var(--color-white);
+}
+
+.banner-success {
+  border-color: var(--color-success);
+  color: var(--color-success);
+  background-color: var(--color-light);
+}
+
+.totp-setup {
+  text-align: center;
+  margin-bottom: var(--space-4);
+}
+
+.totp-qr {
+  max-width: 200px;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+}
+
 @media (min-width: 640px) {
   .main-container {
     padding: var(--space-8) var(--layout-gutter);
