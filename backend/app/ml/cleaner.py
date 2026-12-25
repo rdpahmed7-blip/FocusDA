@@ -1,0 +1,116 @@
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from app.core.errors import AppError
+from app.ml.profiler import detect_column_types, flag_outliers, parse_amount_series
+from app.services.plans import get_limits, load_messages
+
+
+@dataclass(frozen=True)
+class CleanResult:
+    dataframe: pd.DataFrame
+    columns: list[dict[str, Any]]
+    cleaning_report: dict[str, Any]
+
+
+def clean_dataframe(
+    df: pd.DataFrame,
+    *,
+    min_usable_rows: int = 50,
+    iqr_factor: float = 1.5,
+) -> CleanResult:
+    limits = get_limits()
+    messages = load_messages()
+    free_text_threshold = int(limits["free_text_unique_threshold"])
+    small_dataset_rows = int(limits["small_dataset_rows"])
+
+    cleaned = df.copy()
+    raw_row_count = len(cleaned)
+    column_types = detect_column_types(cleaned, free_text_unique_threshold=free_text_threshold)
+
+    for col, col_type in column_types.items():
+        if col_type == "number":
+            if not pd.api.types.is_numeric_dtype(cleaned[col]):
+                cleaned[col] = parse_amount_series(cleaned[col])
+            cleaned[col] = pd.to_numeric(cleaned[col], errors="coerce").replace(
+                [np.inf, -np.inf], np.nan
+            )
+
+    # Deduplicate using exact pandas comparison (Phase 4 benchmark winner v2_drop_duplicates).
+    cleaned = cleaned.drop_duplicates(keep="first").reset_index(drop=True)
+    duplicates_removed = raw_row_count - len(cleaned)
+
+    usable_columns = [
+        col for col, col_type in column_types.items() if col_type in {"number", "category"}
+    ]
+    if not usable_columns:
+        spec = messages["file_errors"]["NO_USABLE_COLUMNS"]
+        raise AppError(400, "NO_USABLE_COLUMNS", spec["message"], spec["fix"])
+
+    if len(cleaned) < min_usable_rows:
+        spec = messages["file_errors"]["TOO_FEW_ROWS"]
+        raise AppError(
+            400,
+            "TOO_FEW_ROWS",
+            spec["message"].format(row_count=len(cleaned), min_rows=min_usable_rows),
+            spec["fix"],
+        )
+
+    missing_numbers_filled = 0
+    missing_categories_filled = 0
+    dates_left_empty = 0
+    outliers_flagged = 0
+    excluded_free_text: list[str] = []
+    columns_meta: list[dict[str, Any]] = []
+
+    for col in cleaned.columns:
+        col_type = column_types[col]
+        missing_count = int(cleaned[col].isna().sum())
+        col_outliers = 0
+
+        if col_type == "number":
+            missing_numbers_filled += missing_count
+            values = cleaned[col].to_numpy(dtype=float)
+            col_outliers = int(flag_outliers(values, iqr_factor=iqr_factor).sum())
+            outliers_flagged += col_outliers
+        elif col_type == "category":
+            missing_categories_filled += missing_count
+        elif col_type == "date":
+            dates_left_empty += missing_count
+        else:
+            excluded_free_text.append(col)
+
+        columns_meta.append(
+            {
+                "name": col,
+                "type": col_type,
+                "used": col_type != "free_text",
+                "missing_count": missing_count,
+                "outliers_count": col_outliers,
+            }
+        )
+
+    warnings: list[str] = []
+    if len(cleaned) < small_dataset_rows:
+        warnings.append(messages["status"]["SMALL_DATASET"].format(row_count=len(cleaned)))
+
+    # Keep missing values empty in the stored table so training data never leaks into test data.
+    cleaning_report: dict[str, Any] = {
+        "row_count": len(cleaned),
+        "raw_row_count": raw_row_count,
+        "duplicates_removed": duplicates_removed,
+        "missing_numbers_filled": missing_numbers_filled,
+        "missing_categories_filled": missing_categories_filled,
+        "dates_left_empty": dates_left_empty,
+        "outliers_flagged": outliers_flagged,
+        "excluded_free_text": excluded_free_text,
+        "warnings": warnings,
+    }
+    return CleanResult(dataframe=cleaned, columns=columns_meta, cleaning_report=cleaning_report)
+
+
+def dataframe_to_csv_bytes(df: pd.DataFrame) -> bytes:
+    return df.to_csv(index=False).encode("utf-8")
