@@ -1,0 +1,47 @@
+{
+  "plans": {
+    "free": {
+      "name": "Free",
+      "price_pkr": 0,
+      "tokens_per_24h": 40,
+      "analyses_per_24h": 1,
+      "retention_hours": 3,
+      "history_enabled": false,
+      "train_time_budget_seconds": 60
+    },
+    "premium": {
+      "name": "Premium",
+      "price_pkr": 2999,
+      "billing_period_days": 30,
+      "tokens_per_24h": 300,
+      "analyses_per_24h": 3,
+      "retention_hours": 24,
+      "history_enabled": true,
+      "train_time_budget_seconds": 60
+    }
+  },
+  "limits": {
+    "rolling_window_hours": 24,
+    "token_warning_ratio": 0.2,
+    "admin_token_grant_max": 200,
+    "payment_duration_days": 30,
+    "max_upload_mb": 10,
+    "max_rows": 50000,
+    "min_usable_rows": 50,
+    "small_dataset_rows": 100,
+    "unbalanced_class_ratio": 0.2,
+    "free_text_unique_threshold": 50,
+    "classification_max_unique_numeric": 10,
+    "outlier_iqr_factor": 1.5,
+    "user_password_min_length": 8,
+    "admin_password_min_length": 12,
+    "admin_idle_timeout_minutes": 480,
+    "lookup_max_rows": 50000,
+    "formula_max_length": 500,
+    "formula_max_nesting_levels": 20,
+    "formula_max_calls": 200,
+    "formula_timeout_seconds": 5,
+    "email_outbox_retention_days": 90,
+    "email_retry_minutes": [1, 5, 15]
+  }
+}
