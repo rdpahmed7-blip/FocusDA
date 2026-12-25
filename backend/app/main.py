@@ -3,11 +3,13 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.analyses import router as analyses_router
 from app.api.profile import router as profile_router
 from app.config import Settings, get_settings
 from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
 from app.core.errors import register_error_handlers
 from app.schemas.health import HealthResponse
+from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
 from app.services.tokens import SupabaseTokenStore, TokenService
 
 
@@ -32,6 +34,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             secret_key=active_settings.SUPABASE_SECRET_KEY,
         )
     )
+    application.state.storage_service = SupabaseStorageService(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+        bucket=active_settings.SUPABASE_TEMP_BUCKET,
+    )
+    application.state.analysis_repo = SupabaseAnalysisRepository(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+    )
 
     application.add_middleware(
         CORSMiddleware,
@@ -42,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(application)
     application.include_router(profile_router)
+    application.include_router(analyses_router)
 
     @application.get("/api/v1/health", response_model=HealthResponse)
     def health() -> HealthResponse:
