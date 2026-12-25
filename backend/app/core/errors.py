@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,25 +10,39 @@ logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
-    def __init__(self, status_code: int, code: str, message: str, fix: str) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        fix: str,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.fix = fix
+        self.extra = extra
 
 
-def error_response(status_code: int, code: str, message: str, fix: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"code": code, "message": message, "fix": fix},
-    )
+def error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    fix: str,
+    extra: dict[str, Any] | None = None,
+) -> JSONResponse:
+    content: dict[str, Any] = {"code": code, "message": message, "fix": fix}
+    if extra:
+        content.update(extra)
+    return JSONResponse(status_code=status_code, content=content)
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-        return error_response(exc.status_code, exc.code, exc.message, exc.fix)
+        return error_response(exc.status_code, exc.code, exc.message, exc.fix, exc.extra)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
