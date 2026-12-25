@@ -1,12 +1,19 @@
 import { createBrowserRouter } from "react-router-dom";
+import { RequireAdmin, RequireAuth, RequireVerified } from "./guards.jsx";
 import { AccountLayout } from "../templates/layouts/AccountLayout.jsx";
 import { AdminLayout } from "../templates/layouts/AdminLayout.jsx";
 import { AuthLayout } from "../templates/layouts/AuthLayout.jsx";
 import { PublicLayout } from "../templates/layouts/PublicLayout.jsx";
 import { WorkspaceLayout } from "../templates/layouts/WorkspaceLayout.jsx";
+import { ChangePasswordPage } from "../pages/account/ChangePasswordPage.jsx";
 import { PlanPage } from "../pages/account/PlanPage.jsx";
 import { AdminPaymentsPage } from "../pages/admin/AdminPaymentsPage.jsx";
+import { AdminLoginPage } from "../pages/auth/AdminLoginPage.jsx";
+import { CheckEmailPage } from "../pages/auth/CheckEmailPage.jsx";
 import { LoginPage } from "../pages/auth/LoginPage.jsx";
+import { ResetPasswordPage } from "../pages/auth/ResetPasswordPage.jsx";
+import { SignupPage } from "../pages/auth/SignupPage.jsx";
+import { TotpPage } from "../pages/auth/TotpPage.jsx";
 import { HomePage } from "../pages/public/HomePage.jsx";
 import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
 import { ResultsPage } from "../pages/workspace/ResultsPage.jsx";
@@ -22,21 +29,50 @@ export const router = createBrowserRouter([
   },
   {
     element: <AuthLayout />,
-    children: [{ path: "/login", element: <LoginPage /> }],
-  },
-  {
-    element: <WorkspaceLayout />,
     children: [
-      { path: "/workspace", element: <WorkspacePage /> },
-      { path: "/workspace/results", element: <ResultsPage /> },
+      { path: "/signup", element: <SignupPage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/check-email", element: <CheckEmailPage /> },
+      { path: "/reset-password", element: <ResetPasswordPage /> },
+      { path: "/admin/login", element: <AdminLoginPage /> },
     ],
   },
   {
-    element: <AccountLayout />,
-    children: [{ path: "/plan", element: <PlanPage /> }],
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AccountLayout />,
+        children: [{ path: "/account/change-password", element: <ChangePasswordPage /> }],
+      },
+    ],
   },
   {
-    element: <AdminLayout />,
-    children: [{ path: "/admin/payments", element: <AdminPaymentsPage /> }],
+    element: <RequireVerified />,
+    children: [
+      {
+        element: <WorkspaceLayout />,
+        children: [
+          { path: "/workspace", element: <WorkspacePage /> },
+          { path: "/workspace/results", element: <ResultsPage /> },
+        ],
+      },
+      {
+        element: <AccountLayout />,
+        children: [{ path: "/plan", element: <PlanPage /> }],
+      },
+    ],
+  },
+  {
+    element: <RequireAdmin />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [{ path: "/admin/totp", element: <TotpPage /> }],
+      },
+      {
+        element: <AdminLayout />,
+        children: [{ path: "/admin/payments", element: <AdminPaymentsPage /> }],
+      },
+    ],
   },
 ]);
