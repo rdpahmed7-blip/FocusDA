@@ -131,3 +131,139 @@ All timings are the median of 5 runs measured with `time.perf_counter()`, and pe
 | 50,000 | `v4_pandas_quantile` | 6.728 | 1,230.8 |
 
 **Winner:** `v3_nanquantile` (`np.nanquantile` on finite values with vectorized bounds check; 405x faster than Python sort).
+
+## Phase 5: Preprocessing, Split, and Metrics
+
+### 1. Imputer (Numeric Median + Categorical Mode)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_loops` | 52.272 | 82.3 |
+| 1,000 | `v2_nanmedian_unique` | 8.240 | 106.1 |
+| 1,000 | `v3_factorize_bincount` | 4.166 | 98.1 |
+| 1,000 | `v4_where_block` | 3.861 | 110.0 |
+| 10,000 | `v1_python_loops` | 669.361 | 763.8 |
+| 10,000 | `v2_nanmedian_unique` | 44.979 | 1,003.2 |
+| 10,000 | `v3_factorize_bincount` | 7.475 | 852.3 |
+| 10,000 | `v4_where_block` | 6.001 | 977.5 |
+| 50,000 | `v1_python_loops` | 3,216.789 | 3,841.3 |
+| 50,000 | `v2_nanmedian_unique` | 219.781 | 4,995.0 |
+| 50,000 | `v3_factorize_bincount` | **17.452** | **3,977.3** |
+| 50,000 | `v4_where_block` | 18.591 | 4,603.1 |
+
+**Winner:** `v3_factorize_bincount` (`np.nanmedian` + `np.where(np.isnan(...))` scatter + `pd.factorize` / `np.bincount` mode; 184x faster than Python loops at 50,000 rows and lowest memory among vectorized variants).
+
+### 2. Encoder (One-Hot with Boolean/Text Normalization)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_loop` | 15.307 | 88.0 |
+| 1,000 | `v2_unique_map` | 5.080 | 152.7 |
+| 1,000 | `v3_factorize_scatter` | 1.612 | 123.4 |
+| 1,000 | `v4_factorize_eye` | 1.607 | 159.5 |
+| 10,000 | `v1_python_loop` | 159.961 | 861.4 |
+| 10,000 | `v2_unique_map` | 9.733 | 1,488.6 |
+| 10,000 | `v3_factorize_scatter` | 4.320 | 1,178.1 |
+| 10,000 | `v4_factorize_eye` | 5.156 | 1,565.7 |
+| 50,000 | `v1_python_loop` | 823.664 | 4,298.9 |
+| 50,000 | `v2_unique_map` | 30.794 | 7,426.1 |
+| 50,000 | `v3_factorize_scatter` | 21.814 | **5,865.6** |
+| 50,000 | `v4_factorize_eye` | **21.487** | 7,815.7 |
+
+**Winner:** `v3_factorize_scatter` (`pd.factorize` + preallocated output with vectorized scatter; virtually identical speed to `v4_factorize_eye` at 50,000 rows while using 25% less peak memory).
+
+### 3. Scaler (Mean/Std with Constant Column -> 0)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_loop` | 105.919 | 78.7 |
+| 1,000 | `v2_numpy_two_pass` | 0.534 | 222.6 |
+| 1,000 | `v3_numpy_inplace` | 0.393 | 222.1 |
+| 1,000 | `v4_numpy_einsum` | 0.363 | 222.4 |
+| 10,000 | `v1_python_loop` | 1,421.832 | 781.8 |
+| 10,000 | `v2_numpy_two_pass` | 2.901 | 1,628.8 |
+| 10,000 | `v3_numpy_inplace` | 2.964 | 1,628.3 |
+| 10,000 | `v4_numpy_einsum` | 2.216 | 1,628.6 |
+| 50,000 | `v1_python_loop` | 8,075.542 | 3,906.8 |
+| 50,000 | `v2_numpy_two_pass` | 18.922 | 7,878.8 |
+| 50,000 | `v3_numpy_inplace` | **10.404** | **7,878.3** |
+| 50,000 | `v4_numpy_einsum` | 11.076 | 7,878.6 |
+
+**Winner:** `v3_numpy_inplace` (centered in-place division; 776x faster than Python loops at 50,000 rows).
+
+### 4. Stratified Train/Test Split (80/20)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_group` | 4.419 | 55.9 |
+| 1,000 | `v2_argsort_split` | 1.011 | 43.5 |
+| 1,000 | `v3_lexsort` | 0.969 | 35.8 |
+| 1,000 | `v4_mask_loop` | 1.168 | 35.3 |
+| 10,000 | `v1_python_group` | 46.285 | 558.1 |
+| 10,000 | `v2_argsort_split` | 3.047 | 366.9 |
+| 10,000 | `v3_lexsort` | 2.995 | 325.8 |
+| 10,000 | `v4_mask_loop` | 2.174 | 325.3 |
+| 50,000 | `v1_python_group` | 227.517 | 2,793.9 |
+| 50,000 | `v2_argsort_split` | 12.171 | 1,804.4 |
+| 50,000 | `v3_lexsort` | 11.606 | 1,614.9 |
+| 50,000 | `v4_mask_loop` | **7.926** | **1,614.4** |
+
+**Winner:** `v4_mask_loop` (`np.unique(..., return_inverse=True)` + per-class `np.flatnonzero` shuffle; 28.7x faster than Python grouping at 50,000 rows).
+
+### 5. Classification Metrics (Confusion Matrix, Accuracy, Macro Precision/Recall)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_loop` | 4.228 | 16.8 |
+| 1,000 | `v2_bincount` | 1.277 | 97.8 |
+| 1,000 | `v3_add_at` | 1.260 | 97.8 |
+| 1,000 | `v4_dot_onehot` | 1.568 | 98.7 |
+| 10,000 | `v1_python_loop` | 48.022 | 157.5 |
+| 10,000 | `v2_bincount` | 9.624 | 959.2 |
+| 10,000 | `v3_add_at` | 9.131 | 959.2 |
+| 10,000 | `v4_dot_onehot` | 9.861 | 959.2 |
+| 50,000 | `v1_python_loop` | 254.719 | 782.5 |
+| 50,000 | `v2_bincount` | **60.209** | 4,787.3 |
+| 50,000 | `v3_add_at` | 60.684 | 4,787.3 |
+| 50,000 | `v4_dot_onehot` | 64.019 | 4,787.3 |
+
+**Round 2** (5.6x faster at 50,000 rows using `pd.factorize(..., sort=True)` instead of `np.unique` on object strings)
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `r1_unique_bincount` | 1.357 | 97.8 |
+| 1,000 | `r2_factorize_bincount` | 1.205 | 114.5 |
+| 10,000 | `r1_unique_bincount` | 10.782 | 959.2 |
+| 10,000 | `r2_factorize_bincount` | 2.584 | 987.8 |
+| 50,000 | `r1_unique_bincount` | 56.299 | 4,787.3 |
+| 50,000 | `r2_factorize_bincount` | **10.010** | **4,410.8** |
+
+**Winner:** `r2_factorize_bincount` (`pd.factorize(..., sort=True)` + `np.bincount`; 25.4x faster than Python loop at 50,000 rows).
+
+### 6. Regression Metrics (R² and RMSE)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_loop` | 4.567 | 1.0 |
+| 1,000 | `v2_numpy_vec` | 0.302 | 25.3 |
+| 1,000 | `v3_numpy_dot` | 0.271 | 16.6 |
+| 10,000 | `v1_python_loop` | 54.855 | 1.0 |
+| 10,000 | `v2_numpy_vec` | 0.392 | 236.2 |
+| 10,000 | `v3_numpy_dot` | 0.302 | 157.3 |
+| 50,000 | `v1_python_loop` | 237.690 | 1.0 |
+| 50,000 | `v2_numpy_vec` | **0.737** | 1,173.8 |
+| 50,000 | `v3_numpy_dot` | 0.854 | **782.3** |
+
+**Winner:** `v3_numpy_dot` (`np.dot(diff, diff)` avoids intermediate squared array allocation, using 33% less memory than `v2_numpy_vec` at 50,000 rows while staying under 1 ms).
