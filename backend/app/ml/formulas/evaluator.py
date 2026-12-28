@@ -183,6 +183,25 @@ def _validate_ast_names(node: ASTNode) -> None:
             _validate_ast_names(arg)
 
 
+def _validate_lookups(lookups: dict[str, pd.DataFrame], max_lookup: int) -> None:
+    for tbl_name, tbl in lookups.items():
+        if len(tbl) > max_lookup:
+            raise FormulaError("#REF!", f"Lookup table '{tbl_name}' exceeds {max_lookup} rows.", 0)
+
+
+def _referenced_idents(node: ASTNode, out: set[str]) -> None:
+    if isinstance(node, IdentNode):
+        out.add(node.name.split("!", 1)[0])
+    elif isinstance(node, UnaryOpNode):
+        _referenced_idents(node.operand, out)
+    elif isinstance(node, BinOpNode):
+        _referenced_idents(node.left, out)
+        _referenced_idents(node.right, out)
+    elif isinstance(node, CallNode):
+        for arg in node.args:
+            _referenced_idents(arg, out)
+
+
 def evaluate_formula(
     formula: str,
     row: dict[str, Any] | None = None,
@@ -195,11 +214,8 @@ def evaluate_formula(
     budget = float(timeout_seconds if timeout_seconds is not None else limits["timeout_seconds"])
     ast = compile_formula(formula)
     lookups = lookup_tables or {}
-    max_lookup = int(limits["max_lookup_rows"])
-    for tbl_name, tbl in lookups.items():
-        if len(tbl) > max_lookup:
-            raise FormulaError("#REF!", f"Lookup table '{tbl_name}' exceeds {max_lookup} rows.", 0)
-    index_cache: dict[tuple[int, int], dict[Any, int]] = {}
+    _validate_lookups(lookups, int(limits["max_lookup_rows"]))
+    index_cache: dict[tuple[int, int], Any] = {}
     deadline = time.monotonic() + budget
     return _eval_node(ast, row or {}, lookups, index_cache, deadline)
 
@@ -216,10 +232,23 @@ def evaluate_formula_column(
     budget = float(timeout_seconds if timeout_seconds is not None else limits["timeout_seconds"])
     ast = compile_formula(formula)
     lookups = lookup_tables or {}
-    index_cache: dict[tuple[int, int], dict[Any, int]] = {}
+    _validate_lookups(lookups, int(limits["max_lookup_rows"]))
+    index_cache: dict[tuple[int, int], Any] = {}
     deadline = time.monotonic() + budget
-    records = df.to_dict(orient="records")
-    return [
-        _eval_node(ast, {str(k): v for k, v in rec.items()}, lookups, index_cache, deadline)
-        for rec in records
-    ]
+
+    refs: set[str] = set()
+    _referenced_idents(ast, refs)
+    cols = [c for c in df.columns if str(c) in refs]
+    if not cols:
+        const_val = _eval_node(ast, {}, lookups, index_cache, deadline)
+        return [const_val] * len(df)
+
+    col_names = [str(c) for c in cols]
+    col_lists = [df[c].tolist() for c in cols]
+    row_env: dict[str, Any] = {}
+    results: list[Any] = []
+    for row_vals in zip(*col_lists, strict=True):
+        for name, val in zip(col_names, row_vals, strict=True):
+            row_env[name] = val
+        results.append(_eval_node(ast, row_env, lookups, index_cache, deadline))
+    return results

@@ -26,7 +26,7 @@ def build_lookup_index(df: pd.DataFrame, col_idx: int) -> dict[Any, int]:
 
 
 def fn_vlookup(
-    args: list[Any], pos: int, *, index_cache: dict[tuple[int, int], dict[Any, int]] | None = None
+    args: list[Any], pos: int, *, index_cache: dict[tuple[int, int], Any] | None = None
 ) -> Any:
     if len(args) not in {3, 4}:
         raise FormulaError("#VALUE!", "VLOOKUP requires 3 or 4 arguments.", pos)
@@ -40,17 +40,23 @@ def fn_vlookup(
     if len(args) == 4 and bool(args[3]):
         raise FormulaError("#VALUE!", "Only exact match (FALSE/0) is supported in Phase 1.", pos)
 
-    cache_key = (id(table), 0)
+    idx_key = (id(table), -1)
+    col_key = (id(table), col_idx)
     if index_cache is not None:
-        if cache_key not in index_cache:
-            index_cache[cache_key] = build_lookup_index(table, 0)
-        mapping = index_cache[cache_key]
+        if idx_key not in index_cache:
+            index_cache[idx_key] = build_lookup_index(table, 0)
+        if col_key not in index_cache:
+            index_cache[col_key] = table.iloc[:, col_idx].tolist()
+        mapping = index_cache[idx_key]
+        col_values = index_cache[col_key]
     else:
         mapping = build_lookup_index(table, 0)
+        col_values = table.iloc[:, col_idx].tolist()
 
-    if key not in mapping:
+    row_i = mapping.get(key)
+    if row_i is None:
         raise FormulaError("#N/A", f"Lookup value '{args[0]}' not found.", pos)
-    return table.iat[mapping[key], col_idx]
+    return col_values[row_i]
 
 
 def fn_hlookup(args: list[Any], pos: int) -> Any:
@@ -63,6 +69,8 @@ def fn_hlookup(args: list[Any], pos: int) -> Any:
     row_idx = int(to_number(args[2], pos)) - 1
     if row_idx < 0 or row_idx >= table.shape[0]:
         raise FormulaError("#REF!", f"Row index {row_idx + 1} out of range.", pos)
+    if len(args) == 4 and bool(args[3]):
+        raise FormulaError("#VALUE!", "Only exact match (FALSE/0) is supported in Phase 1.", pos)
     headers = [_norm_key(c) for c in table.columns]
     if key not in headers:
         raise FormulaError("#N/A", f"Lookup header '{args[0]}' not found.", pos)
@@ -71,7 +79,7 @@ def fn_hlookup(args: list[Any], pos: int) -> Any:
 
 
 def fn_xlookup(
-    args: list[Any], pos: int, *, index_cache: dict[tuple[int, int], dict[Any, int]] | None = None
+    args: list[Any], pos: int, *, index_cache: dict[tuple[int, int], Any] | None = None
 ) -> Any:
     if len(args) < 3 or len(args) > 4:
         raise FormulaError("#VALUE!", "XLOOKUP requires 3 or 4 arguments.", pos)
@@ -79,9 +87,12 @@ def fn_xlookup(
     lookup_arr = args[1]
     return_arr = args[2]
     if isinstance(lookup_arr, pd.Series) and isinstance(return_arr, pd.Series):
-        cache_key = (id(lookup_arr), 0)
-        if index_cache is not None and cache_key in index_cache:
-            mapping = index_cache[cache_key]
+        if len(lookup_arr) != len(return_arr):
+            raise FormulaError("#VALUE!", "XLOOKUP arrays must have equal length.", pos)
+        idx_key = (id(lookup_arr), -1)
+        ret_key = (id(return_arr), -2)
+        if index_cache is not None and idx_key in index_cache:
+            mapping = index_cache[idx_key]
         else:
             mapping = {}
             for idx, v in enumerate(lookup_arr.tolist()):
@@ -89,9 +100,15 @@ def fn_xlookup(
                 if nk not in mapping:
                     mapping[nk] = idx
             if index_cache is not None:
-                index_cache[cache_key] = mapping
+                index_cache[idx_key] = mapping
+        if index_cache is not None:
+            if ret_key not in index_cache:
+                index_cache[ret_key] = return_arr.tolist()
+            ret_values = index_cache[ret_key]
+        else:
+            ret_values = return_arr.tolist()
         if key in mapping:
-            return return_arr.iloc[mapping[key]]
+            return ret_values[mapping[key]]
     else:
         l_list = lookup_arr.tolist() if hasattr(lookup_arr, "tolist") else list(lookup_arr)
         r_list = return_arr.tolist() if hasattr(return_arr, "tolist") else list(return_arr)
@@ -126,6 +143,8 @@ def fn_index(args: list[Any], pos: int) -> Any:
 def fn_match(args: list[Any], pos: int) -> int:
     if len(args) not in {2, 3}:
         raise FormulaError("#VALUE!", "MATCH requires 2 or 3 arguments.", pos)
+    if len(args) == 3 and int(to_number(args[2], pos)) != 0:
+        raise FormulaError("#VALUE!", "Only exact match (0) is supported in Phase 1.", pos)
     key = _norm_key(args[0])
     arr = args[1]
     seq = arr.tolist() if hasattr(arr, "tolist") else list(arr)

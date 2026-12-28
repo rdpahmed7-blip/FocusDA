@@ -382,3 +382,23 @@ All timings are the median of 5 runs measured with `time.perf_counter()`, and pe
 | 50,000 | `v3_dict_vectorized` | **88.086** | 7,057.9 |
 
 **Winner:** `v3_dict_vectorized` (pre-built dictionary index for O(1) lookup, finishing 50,000 rows in 88.1 ms, well under the 5-second limit).
+
+## Phase 9: Formula Engine Column Evaluation + Lookup Hardening
+
+### 1. Full AST `evaluate_formula_column` + `VLOOKUP` (`VLOOKUP(q, tbl, 2, FALSE) + 1`)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v2_records_dict_iat` | 257.855 | 385.7 |
+| 1,000 | `v3_cols_dict_iat` | 322.651 | 200.4 |
+| 1,000 | `v4_cols_dict_list` | **11.717** | **185.4** |
+| 10,000 | `v2_records_dict_iat` | 2,680.009 | 3,351.9 |
+| 10,000 | `v3_cols_dict_iat` | 2,510.483 | 1,545.6 |
+| 10,000 | `v4_cols_dict_list` | **98.600** | 1,812.4 |
+| 50,000 | `v2_records_dict_iat` | 16,450.972 | 17,731.5 |
+| 50,000 | `v3_cols_dict_iat` | 12,385.010 | 8,699.6 |
+| 50,000 | `v4_cols_dict_list` | **578.271** | 10,216.5 |
+
+**Winner:** `v4_cols_dict_list` (extracting only referenced columns via `.tolist()` with a reused row dict + dictionary index + cached `.tolist()` return column instead of per-row `DataFrame.iat`; **28x faster** at 50,000 rows, finishing in **578.3 ms**, well under the 5-second limit).

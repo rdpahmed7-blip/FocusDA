@@ -6,6 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.ml.formulas.errors import FormulaError
+
 logger = logging.getLogger(__name__)
 
 
@@ -54,6 +56,16 @@ def register_error_handlers(app: FastAPI) -> None:
             else "Review the request and try again."
         )
         return error_response(exc.status_code, code, detail, fix)
+
+    @app.exception_handler(FormulaError)
+    async def handle_formula_error(_request: Request, exc: FormulaError) -> JSONResponse:
+        return error_response(
+            400,
+            "FORMULA_ERROR",
+            f"{exc.code}: {exc.message}",
+            "Fix the formula and try again.",
+            extra={"formula_error": exc.code, "position": exc.position},
+        )
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(
