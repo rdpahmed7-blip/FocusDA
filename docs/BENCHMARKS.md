@@ -267,3 +267,80 @@ All timings are the median of 5 runs measured with `time.perf_counter()`, and pe
 | 50,000 | `v3_numpy_dot` | 0.854 | **782.3** |
 
 **Winner:** `v3_numpy_dot` (`np.dot(diff, diff)` avoids intermediate squared array allocation, using 33% less memory than `v2_numpy_vec` at 50,000 rows while staying under 1 ms).
+
+## Phase 6: Models and Trainer
+
+### 1. Linear Regression Solver (Ridge Normal Equations)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_normal_solve` | 0.459 | 134.9 |
+| 1,000 | `v2_centered_solve` | 0.768 | 182.6 |
+| 1,000 | `v3_lstsq` | 1.348 | 255.8 |
+| 1,000 | `v4_cholesky` | 0.916 | 182.6 |
+| 10,000 | `v1_normal_solve` | 1.905 | 1,328.9 |
+| 10,000 | `v2_centered_solve` | 2.665 | 1,256.5 |
+| 10,000 | `v3_lstsq` | 5.728 | 2,505.8 |
+| 10,000 | `v4_cholesky` | 2.808 | 1,256.9 |
+| 50,000 | `v1_normal_solve` | **7.873** | 6,641.4 |
+| 50,000 | `v2_centered_solve` | 11.342 | **6,256.5** |
+| 50,000 | `v3_lstsq` | 27.484 | 12,505.8 |
+| 50,000 | `v4_cholesky` | 15.230 | 6,256.9 |
+
+**Winner:** `v1_normal_solve` (`Xa.T @ Xa` with ridge diagonal and `np.linalg.solve`, falling back to `np.linalg.lstsq` if singular).
+
+### 2. Logistic Regression Softmax Batch GD (100 iterations, 4 classes)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_loop_classes` | 60.289 | 262.5 |
+| 1,000 | `v2_matmul` | 40.067 | 253.0 |
+| 1,000 | `v3_inplace` | 35.259 | 182.2 |
+| 10,000 | `v1_loop_classes` | 295.162 | 2,264.0 |
+| 10,000 | `v2_matmul` | 255.561 | 2,254.5 |
+| 10,000 | `v3_inplace` | 278.649 | 1,550.9 |
+| 50,000 | `v1_loop_classes` | 2,112.780 | 11,014.0 |
+| 50,000 | `v2_matmul` | 1,686.551 | 11,004.5 |
+| 50,000 | `v3_inplace` | **1,066.976** | **7,488.4** |
+
+**Winner:** `v3_inplace` (preallocated `logits` buffer with in-place `np.matmul`, `np.exp`, and gradient updates; 37% faster and 32% less memory than `v2_matmul` at 50,000 rows).
+
+### 3. Histogram Decision Tree Best Split (256 bins)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_sorted_exact` | 84.162 | 10.2 |
+| 1,000 | `v2_bincount_cumsum` | 2.106 | 30.0 |
+| 1,000 | `v3_add_at_cumsum` | 2.525 | 32.2 |
+| 10,000 | `v1_sorted_exact` | 257.898 | 89.1 |
+| 10,000 | `v2_bincount_cumsum` | 2.897 | 99.5 |
+| 10,000 | `v3_add_at_cumsum` | 5.834 | 88.3 |
+| 50,000 | `v1_sorted_exact` | 1,166.259 | 439.6 |
+| 50,000 | `v2_bincount_cumsum` | **8.494** | 412.0 |
+| 50,000 | `v3_add_at_cumsum` | 10.692 | **88.4** |
+
+**Winner:** `v2_bincount_cumsum` (`np.bincount` + `np.cumsum` over quantile-binned features; 137x faster than exact mask scan at 50,000 rows).
+
+### 4. Chunked KNN Distance (`k=5`, 200 queries)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_loop_rows` | 22.056 | 182.2 |
+| 1,000 | `v2_broadcast_chunk` | 35.634 | 11,074.2 |
+| 1,000 | `v3_gemm_chunk` | 8.562 | 2,018.6 |
+| 10,000 | `v1_loop_rows` | 345.853 | 1,658.8 |
+| 10,000 | `v2_broadcast_chunk` | 331.232 | 110,074.2 |
+| 10,000 | `v3_gemm_chunk` | 68.303 | 20,088.9 |
+| 50,000 | `v1_loop_rows` | 1,440.810 | **8,221.3** |
+| 50,000 | `v2_broadcast_chunk` | 1,741.159 | 550,074.2 |
+| 50,000 | `v3_gemm_chunk` | **284.948** | 100,401.4 |
+
+**Winner:** `v3_gemm_chunk` (`q_norm + train_norm - 2 * q_blk @ X_train.T` + `np.argpartition`; 5x faster than row loop and uses `chunk_size=32` in app code to keep peak distance buffers around ~50 MiB at 50,000 rows).
