@@ -3,12 +3,25 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.admin import router as admin_router
 from app.api.analyses import router as analyses_router
+from app.api.history import router as history_router
+from app.api.payments import router as payments_router
+from app.api.predictions import router as predictions_router
 from app.api.profile import router as profile_router
 from app.config import Settings, get_settings
 from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
 from app.core.errors import register_error_handlers
 from app.schemas.health import HealthResponse
+from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
+from app.services.email import (
+    ConsoleEmailProvider,
+    EmailOutboxService,
+    EmailProvider,
+    ResendEmailProvider,
+    SupabaseOutboxRepository,
+)
+from app.services.payments import SupabasePaymentRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
 from app.services.tokens import SupabaseTokenStore, TokenService
 
@@ -43,6 +56,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         supabase_url=active_settings.SUPABASE_URL,
         secret_key=active_settings.SUPABASE_SECRET_KEY,
     )
+    application.state.payment_repo = SupabasePaymentRepository(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+    )
+    application.state.admin_repo = SupabaseAdminRepository(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+    )
+    application.state.report_repo = SupabaseSavedReportRepository(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+    )
+    email_provider: EmailProvider = (
+        ResendEmailProvider(
+            api_key=active_settings.EMAIL_API_KEY,
+            sender=active_settings.EMAIL_FROM,
+            timeout_seconds=float(active_settings.EMAIL_TIMEOUT_SECONDS),
+        )
+        if active_settings.EMAIL_PROVIDER == "resend"
+        else ConsoleEmailProvider()
+    )
+    application.state.outbox_service = EmailOutboxService(
+        repo=SupabaseOutboxRepository(
+            supabase_url=active_settings.SUPABASE_URL,
+            secret_key=active_settings.SUPABASE_SECRET_KEY,
+        ),
+        provider=email_provider,
+        reply_to=active_settings.EMAIL_REPLY_TO,
+    )
 
     application.add_middleware(
         CORSMiddleware,
@@ -54,6 +96,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(application)
     application.include_router(profile_router)
     application.include_router(analyses_router)
+    application.include_router(predictions_router)
+    application.include_router(history_router)
+    application.include_router(payments_router)
+    application.include_router(admin_router)
 
     @application.get("/api/v1/health", response_model=HealthResponse)
     def health() -> HealthResponse:

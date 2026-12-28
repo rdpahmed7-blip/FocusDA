@@ -1,0 +1,297 @@
+import contextlib
+import io
+import re
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+import pandas as pd
+from fastapi import APIRouter, Depends, File, Form, Header, Request, UploadFile
+from fastapi.responses import Response
+
+from app.api.analyses import charge_or_402, require_idempotency_key, require_owned_analysis
+from app.core.auth import AuthenticatedUser
+from app.core.errors import AppError
+from app.core.roles import require_verified_user
+from app.ml.cleaner import dataframe_to_csv_bytes
+from app.ml.formulas import FormulaError, compile_formula, load_formula_config
+from app.ml.loader import load_dataframe
+from app.ml.persist import deserialize_pipeline
+from app.ml.predict import predict_batch, predict_single, predict_what_if
+from app.schemas.phase8 import FormulaValidateRequest, PredictSingleRequest, WhatIfRequest
+from app.services.plans import (
+    get_batch_prediction_cost,
+    get_lookup_cost,
+    get_single_prediction_cost,
+    get_what_if_cost,
+)
+from app.services.storage import AnalysisRepository, StorageService
+from app.services.tokens import TokenService
+
+router = APIRouter(prefix="/api/v1", tags=["predictions"])
+LOOKUP_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def _load_trained_pipeline(
+    analysis: dict[str, Any],
+    storage_service: StorageService,
+) -> tuple[Any, list[str], list[dict[str, Any]] | None]:
+    if analysis.get("status") != "trained" or not analysis.get("model_path"):
+        raise AppError(
+            409,
+            "MODEL_NOT_TRAINED",
+            "Train a model before running predictions.",
+            "Run training on this analysis first.",
+        )
+    model_base = str(analysis["model_path"])
+    json_bytes = storage_service.download_bytes(f"{model_base}.json")
+    npz_bytes = storage_service.download_bytes(f"{model_base}.npz")
+    pipeline = deserialize_pipeline(json_bytes, npz_bytes)
+    inputs = [str(c) for c in (analysis.get("inputs") or [])]
+    ranges = analysis.get("ranges")
+    return pipeline, inputs, ranges
+
+
+@router.get("/functions")
+def get_formula_functions(
+    _user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> dict[str, Any]:
+    return load_formula_config()
+
+
+@router.post("/analyses/{analysis_id}/formulas/validate")
+def validate_formula(
+    request: Request,
+    analysis_id: UUID,
+    body: FormulaValidateRequest,
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> dict[str, Any]:
+    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
+    require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    try:
+        compile_formula(body.formula)
+        return {"valid": True, "error": None, "position": None}
+    except FormulaError as exc:
+        return {"valid": False, "error": f"{exc.code}: {exc.message}", "position": exc.position}
+
+
+@router.post("/analyses/{analysis_id}/lookup-tables", status_code=201)
+async def upload_lookup_table(
+    request: Request,
+    analysis_id: UUID,
+    name: str = Form(...),
+    file: UploadFile = File(...),  # noqa: B008
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> dict[str, Any]:
+    key = require_idempotency_key(idempotency_key)
+    clean_name = name.strip()
+    if not LOOKUP_NAME_RE.match(clean_name):
+        raise AppError(
+            400,
+            "INVALID_LOOKUP_NAME",
+            "Lookup table name may only contain letters, digits, and underscores.",
+            "Rename the lookup table using letters, digits, and underscores.",
+        )
+
+    settings = request.app.state.settings
+    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
+    storage_service: StorageService = request.app.state.storage_service
+    token_service: TokenService = request.app.state.token_service
+
+    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    cost = get_lookup_cost()
+    balance = token_service.get_balance(user.id)
+    if balance.tokens_left < cost:
+        raise AppError(
+            402,
+            "TOKENS_EXHAUSTED",
+            "Not enough tokens left for this action.",
+            "Wait until your tokens refill or upgrade to Premium.",
+            extra={
+                "resets_at": balance.resets_at.isoformat() if balance.resets_at else None,
+            },
+        )
+
+    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    raw_bytes = await file.read(max_bytes + 1)
+    df = load_dataframe(
+        filename=file.filename or "",
+        content=raw_bytes,
+        max_upload_mb=settings.MAX_UPLOAD_MB,
+        max_rows=settings.LOOKUP_MAX_ROWS,
+    )
+    table_id = uuid4()
+    file_path = f"analyses/{user.id}/{analysis_id}/lookups/{table_id}.csv"
+    storage_service.upload_bytes(file_path, dataframe_to_csv_bytes(df), "text/csv")
+
+    expires_at = datetime.fromisoformat(str(analysis["expires_at"]).replace("Z", "+00:00"))
+    try:
+        row = analysis_repo.create_lookup_table(
+            table_id=table_id,
+            analysis_id=analysis_id,
+            name=clean_name,
+            file_path=file_path,
+            columns=[str(c) for c in df.columns],
+            row_count=len(df),
+            expires_at=expires_at,
+        )
+        token_service.consume(
+            user_id=user.id,
+            cost=cost,
+            idempotency_key=key,
+            reason="lookup_table_upload",
+            analysis_id=analysis_id,
+        )
+    except Exception:
+        with contextlib.suppress(Exception):
+            storage_service.delete_object(file_path)
+        raise
+    return {
+        "id": row["id"],
+        "name": clean_name,
+        "columns": [str(c) for c in df.columns],
+        "row_count": len(df),
+    }
+
+
+@router.post("/analyses/{analysis_id}/predict")
+def predict_one(
+    request: Request,
+    analysis_id: UUID,
+    body: PredictSingleRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> dict[str, Any]:
+    key = require_idempotency_key(idempotency_key)
+    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
+    storage_service: StorageService = request.app.state.storage_service
+    token_service: TokenService = request.app.state.token_service
+
+    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
+    charge_or_402(
+        token_service,
+        user_id=user.id,
+        cost=get_single_prediction_cost(),
+        idempotency_key=key,
+        reason="predict_single",
+        analysis_id=analysis_id,
+    )
+    prediction, range_label = predict_single(pipeline, body.values, inputs, ranges=ranges)
+    return {"prediction": prediction, "range_label": range_label}
+
+
+@router.post("/analyses/{analysis_id}/predict/batch")
+async def predict_batch_file(
+    request: Request,
+    analysis_id: UUID,
+    file: UploadFile = File(...),  # noqa: B008
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> Response:
+    key = require_idempotency_key(idempotency_key)
+    settings = request.app.state.settings
+    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
+    storage_service: StorageService = request.app.state.storage_service
+    token_service: TokenService = request.app.state.token_service
+
+    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
+
+    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    raw_bytes = await file.read(max_bytes + 1)
+    df = load_dataframe(
+        filename=file.filename or "",
+        content=raw_bytes,
+        max_upload_mb=settings.MAX_UPLOAD_MB,
+        max_rows=settings.MAX_ROWS,
+    )
+    cost = get_batch_prediction_cost(len(df))
+    spend = charge_or_402(
+        token_service,
+        user_id=user.id,
+        cost=cost,
+        idempotency_key=key,
+        reason="predict_batch",
+        analysis_id=analysis_id,
+    )
+    try:
+        out_df = predict_batch(pipeline, df, inputs, ranges=ranges)
+        csv_bytes = dataframe_to_csv_bytes(out_df)
+    except Exception:
+        if spend.ledger_id is not None:
+            token_service.refund(
+                user_id=user.id,
+                debit_id=spend.ledger_id,
+                idempotency_key=f"refund:{key}",
+                reason="predict_batch_failed",
+            )
+        raise
+
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="predictions.csv"'},
+    )
+
+
+@router.post("/analyses/{analysis_id}/predict/what-if")
+def predict_what_if_scenarios(
+    request: Request,
+    analysis_id: UUID,
+    body: WhatIfRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> dict[str, Any]:
+    key = require_idempotency_key(idempotency_key)
+    if not body.scenarios:
+        raise AppError(
+            400,
+            "EMPTY_SCENARIOS",
+            "Provide at least one scenario.",
+            "Add a scenario and try again.",
+        )
+
+    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
+    storage_service: StorageService = request.app.state.storage_service
+    token_service: TokenService = request.app.state.token_service
+
+    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
+
+    cost = get_what_if_cost(len(body.scenarios))
+    spend = charge_or_402(
+        token_service,
+        user_id=user.id,
+        cost=cost,
+        idempotency_key=key,
+        reason="predict_what_if",
+        analysis_id=analysis_id,
+    )
+    try:
+        lookup_rows = analysis_repo.list_lookup_tables(analysis_id)
+        lookups: dict[str, pd.DataFrame] = {}
+        for row in lookup_rows:
+            tbl_bytes = storage_service.download_bytes(str(row["file_path"]))
+            lookups[str(row["name"])] = pd.read_csv(io.BytesIO(tbl_bytes))
+
+        results = predict_what_if(
+            pipeline,
+            body.scenarios,
+            inputs,
+            formulas=body.formulas or None,
+            lookup_tables=lookups or None,
+            ranges=ranges,
+        )
+    except Exception:
+        if spend.ledger_id is not None:
+            token_service.refund(
+                user_id=user.id,
+                debit_id=spend.ledger_id,
+                idempotency_key=f"refund:{key}",
+                reason="predict_what_if_failed",
+            )
+        raise
+
+    return {"predictions": results}

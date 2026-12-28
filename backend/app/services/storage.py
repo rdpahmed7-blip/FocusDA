@@ -10,6 +10,8 @@ from app.core.errors import AppError
 class StorageService(Protocol):
     def upload_bytes(self, object_path: str, content: bytes, content_type: str) -> None: ...
 
+    def download_bytes(self, object_path: str) -> bytes: ...
+
     def delete_object(self, object_path: str) -> None: ...
 
 
@@ -66,6 +68,23 @@ class SupabaseStorageService:
                 "Please try uploading your file again.",
             ) from exc
 
+    def download_bytes(self, object_path: str) -> bytes:
+        try:
+            response = self._request(
+                "GET",
+                f"/storage/v1/object/{self._bucket}/{object_path.lstrip('/')}",
+                headers=self._headers,
+            )
+            response.raise_for_status()
+            return response.content
+        except httpx.HTTPError as exc:
+            raise AppError(
+                404,
+                "STORAGE_OBJECT_NOT_FOUND",
+                "Dataset or model file could not be loaded.",
+                "Upload your file again to start a new analysis.",
+            ) from exc
+
     def delete_object(self, object_path: str) -> None:
         response = self._request(
             "DELETE",
@@ -88,9 +107,27 @@ class AnalysisRepository(Protocol):
         expires_at: datetime,
     ) -> dict[str, Any]: ...
 
+    def get_analysis(self, analysis_id: UUID) -> dict[str, Any] | None: ...
+
+    def update_analysis(self, analysis_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
+
     def list_active_analyses(self, user_id: UUID, now: datetime) -> list[dict[str, Any]]: ...
 
     def delete_analysis(self, analysis_id: UUID) -> None: ...
+
+    def create_lookup_table(
+        self,
+        *,
+        table_id: UUID,
+        analysis_id: UUID,
+        name: str,
+        file_path: str,
+        columns: list[str],
+        row_count: int,
+        expires_at: datetime,
+    ) -> dict[str, Any]: ...
+
+    def list_lookup_tables(self, analysis_id: UUID) -> list[dict[str, Any]]: ...
 
 
 class SupabaseAnalysisRepository:
@@ -180,6 +217,30 @@ class SupabaseAnalysisRepository:
         response.raise_for_status()
         return list(response.json())
 
+    def get_analysis(self, analysis_id: UUID) -> dict[str, Any] | None:
+        response = self._request(
+            "GET",
+            "/rest/v1/analyses",
+            headers=self._headers,
+            params={"id": f"eq.{analysis_id}", "select": "*", "limit": "1"},
+        )
+        response.raise_for_status()
+        rows = response.json()
+        return rows[0] if rows else None
+
+    def update_analysis(self, analysis_id: UUID, fields: dict[str, Any]) -> dict[str, Any]:
+        headers = {**self._headers, "Prefer": "return=representation"}
+        response = self._request(
+            "PATCH",
+            "/rest/v1/analyses",
+            headers=headers,
+            params={"id": f"eq.{analysis_id}"},
+            json_body=fields,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        return rows[0] if rows else fields
+
     def delete_analysis(self, analysis_id: UUID) -> None:
         response = self._request(
             "DELETE",
@@ -188,3 +249,42 @@ class SupabaseAnalysisRepository:
             params={"id": f"eq.{analysis_id}"},
         )
         response.raise_for_status()
+
+    def create_lookup_table(
+        self,
+        *,
+        table_id: UUID,
+        analysis_id: UUID,
+        name: str,
+        file_path: str,
+        columns: list[str],
+        row_count: int,
+        expires_at: datetime,
+    ) -> dict[str, Any]:
+        headers = {**self._headers, "Prefer": "return=representation"}
+        response = self._request(
+            "POST",
+            "/rest/v1/lookup_tables",
+            headers=headers,
+            json_body={
+                "id": str(table_id),
+                "analysis_id": str(analysis_id),
+                "name": name,
+                "file_path": file_path,
+                "columns": columns,
+                "row_count": row_count,
+                "expires_at": expires_at.isoformat(),
+            },
+        )
+        response.raise_for_status()
+        return response.json()[0]
+
+    def list_lookup_tables(self, analysis_id: UUID) -> list[dict[str, Any]]:
+        response = self._request(
+            "GET",
+            "/rest/v1/lookup_tables",
+            headers=self._headers,
+            params={"analysis_id": f"eq.{analysis_id}", "select": "*"},
+        )
+        response.raise_for_status()
+        return list(response.json())

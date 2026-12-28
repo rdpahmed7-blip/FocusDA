@@ -107,6 +107,15 @@ class TokenStore(Protocol):
         window_hours: int,
     ) -> dict[str, Any]: ...
 
+    def grant_tokens(
+        self,
+        user_id: UUID,
+        amount: int,
+        admin_id: UUID,
+        note: str,
+        idempotency_key: str,
+    ) -> None: ...
+
 
 class SupabaseTokenStore:
     def __init__(
@@ -219,6 +228,30 @@ class SupabaseTokenStore:
             },
         )
         return rows[0]
+
+    def grant_tokens(
+        self,
+        user_id: UUID,
+        amount: int,
+        admin_id: UUID,
+        note: str,
+        idempotency_key: str,
+    ) -> None:
+        url = f"{self._base_url}/rest/v1/token_ledger"
+        payload = {
+            "user_id": str(user_id),
+            "delta": amount,
+            "reason": "admin_grant",
+            "idempotency_key": idempotency_key,
+            "created_by": str(admin_id),
+            "note": note,
+        }
+        if self._client is not None:
+            response = self._client.post(url, json=payload, headers=self._headers)
+        else:
+            with httpx.Client(timeout=self._timeout) as client:
+                response = client.post(url, json=payload, headers=self._headers)
+        response.raise_for_status()
 
 
 class TokenService:
@@ -415,3 +448,25 @@ class TokenService:
             }
             raise AppError(429, "ANALYSIS_LIMIT_REACHED", message, fix, extra=extra)
         return quota
+
+    def grant_tokens(
+        self,
+        user_id: UUID,
+        amount: int,
+        admin_id: UUID,
+        note: str,
+        idempotency_key: str | None = None,
+    ) -> TokenBalance:
+        if amount < 1 or amount > 200:
+            raise ValueError("amount must be between 1 and 200.")
+        from uuid import uuid4
+
+        key = idempotency_key.strip() if idempotency_key else f"admin_grant:{uuid4()}"
+        self._store.grant_tokens(
+            user_id=user_id,
+            amount=amount,
+            admin_id=admin_id,
+            note=note,
+            idempotency_key=key,
+        )
+        return self.get_balance(user_id)
