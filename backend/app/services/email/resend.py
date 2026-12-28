@@ -41,14 +41,10 @@ class ResendEmailProvider:
             "Content-Type": "application/json",
         }
         if self._client is not None:
-            resp = self._client.post(
-                "https://api.resend.com/emails", json=payload, headers=headers
-            )
+            resp = self._client.post("https://api.resend.com/emails", json=payload, headers=headers)
         else:
             with httpx.Client(timeout=self._timeout) as client:
-                resp = client.post(
-                    "https://api.resend.com/emails", json=payload, headers=headers
-                )
+                resp = client.post("https://api.resend.com/emails", json=payload, headers=headers)
         resp.raise_for_status()
         data = resp.json()
         return str(data["id"]) if "id" in data else None

@@ -426,9 +426,8 @@ def train_analysis_model(
         },
     )
 
-    if (
-        get_plan_limits(user.profile.plan, user.profile.premium_until).history_enabled
-        and hasattr(request.app.state, "report_repo")
+    if get_plan_limits(user.profile.plan, user.profile.premium_until).history_enabled and hasattr(
+        request.app.state, "report_repo"
     ):
         insights = generate_insights(
             df,
