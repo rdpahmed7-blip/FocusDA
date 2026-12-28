@@ -11,6 +11,9 @@ export function AdminLayout() {
       <div className="admin-body">
         <nav className="admin-sidebar" aria-label="Admin navigation">
           <Link to="/admin/payments">Payments</Link>
+          <Link to="/admin/users">Users</Link>
+          <Link to="/admin/analytics">Analytics</Link>
+          <Link to="/admin/audit">Audit log</Link>
         </nav>
         <main className="main-container">
           <Outlet />
