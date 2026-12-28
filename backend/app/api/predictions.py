@@ -15,6 +15,16 @@ from app.core.errors import AppError
 from app.core.roles import require_verified_user
 from app.ml.cleaner import dataframe_to_csv_bytes
 from app.ml.formulas import FormulaError, compile_formula, load_formula_config
+from app.ml.formulas.parser import (
+    ASTNode,
+    BinOpNode,
+    BoolNode,
+    CallNode,
+    IdentNode,
+    NumberNode,
+    StringNode,
+    UnaryOpNode,
+)
 from app.ml.loader import load_dataframe
 from app.ml.persist import deserialize_pipeline
 from app.ml.predict import predict_batch, predict_single, predict_what_if
@@ -59,6 +69,48 @@ def get_formula_functions(
     return load_formula_config()
 
 
+def _infer_formula_type(node: ASTNode, column_types: dict[str, str]) -> str:
+    if isinstance(node, NumberNode | UnaryOpNode):
+        return "number"
+    if isinstance(node, StringNode):
+        return "category"
+    if isinstance(node, BoolNode):
+        return "boolean"
+    if isinstance(node, IdentNode):
+        return column_types.get(node.name, "any")
+    if isinstance(node, BinOpNode):
+        if node.op == "&":
+            return "category"
+        if node.op in {"=", "<>", "<", "<=", ">", ">="}:
+            return "boolean"
+        return "number"
+    if isinstance(node, CallNode):
+        if node.name in {
+            "SUM",
+            "AVERAGE",
+            "MIN",
+            "MAX",
+            "COUNT",
+            "COUNTIF",
+            "SUMIF",
+            "AVERAGEIF",
+            "SUMPRODUCT",
+            "ROUND",
+            "ABS",
+            "POWER",
+            "MOD",
+            "MATCH",
+        }:
+            return "number"
+        if node.name in {"AND", "OR", "NOT", "ISBLANK"}:
+            return "boolean"
+        if node.name == "IF" and len(node.args) >= 2:
+            return _infer_formula_type(node.args[1], column_types)
+        if node.name == "IFERROR" and len(node.args) >= 1:
+            return _infer_formula_type(node.args[0], column_types)
+    return "any"
+
+
 @router.post("/analyses/{analysis_id}/formulas/validate")
 def validate_formula(
     request: Request,
@@ -67,12 +119,37 @@ def validate_formula(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
-    require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    column_types = {str(c["name"]): str(c["type"]) for c in (analysis.get("columns") or [])}
     try:
-        compile_formula(body.formula)
-        return {"valid": True, "error": None, "position": None}
+        ast = compile_formula(body.formula)
+        result_type = _infer_formula_type(ast, column_types)
+        if body.target_input is not None:
+            if body.target_input not in column_types:
+                return {
+                    "valid": False,
+                    "result_type": None,
+                    "error": f"#REF!: Unknown target input '{body.target_input}'.",
+                    "position": 0,
+                }
+            expected = column_types[body.target_input]
+            if expected == "number" and result_type == "category":
+                return {
+                    "valid": False,
+                    "result_type": result_type,
+                    "error": (
+                        f"#VALUE!: Formula must return a number for input '{body.target_input}'."
+                    ),
+                    "position": 0,
+                }
+        return {"valid": True, "result_type": result_type, "error": None, "position": None}
     except FormulaError as exc:
-        return {"valid": False, "error": f"{exc.code}: {exc.message}", "position": exc.position}
+        return {
+            "valid": False,
+            "result_type": None,
+            "error": f"{exc.code}: {exc.message}",
+            "position": exc.position,
+        }
 
 
 @router.post("/analyses/{analysis_id}/lookup-tables", status_code=201)
