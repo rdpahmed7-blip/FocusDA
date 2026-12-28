@@ -344,3 +344,41 @@ All timings are the median of 5 runs measured with `time.perf_counter()`, and pe
 | 50,000 | `v3_gemm_chunk` | **284.948** | 100,401.4 |
 
 **Winner:** `v3_gemm_chunk` (`q_norm + train_norm - 2 * q_blk @ X_train.T` + `np.argpartition`; 5x faster than row loop and uses `chunk_size=32` in app code to keep peak distance buffers around ~50 MiB at 50,000 rows).
+
+## Phase 7: Charts and Formula Evaluation
+
+### 1. Chart Category Aggregation (25 categories -> top 11 + Other)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_python_dict` | 1.296 | 41.4 |
+| 1,000 | `v2_pandas_groupby` | 2.291 | 54.7 |
+| 1,000 | `v3_factorize_bincount` | **0.778** | 50.8 |
+| 10,000 | `v1_python_dict` | 13.384 | 393.0 |
+| 10,000 | `v2_pandas_groupby` | 2.449 | 420.9 |
+| 10,000 | `v3_factorize_bincount` | **1.836** | 417.2 |
+| 50,000 | `v1_python_dict` | 73.065 | 1,955.5 |
+| 50,000 | `v2_pandas_groupby` | 5.734 | 1,819.7 |
+| 50,000 | `v3_factorize_bincount` | **4.527** | **1,816.2** |
+
+**Winner:** `v3_factorize_bincount` (`pd.factorize` + `np.bincount(..., weights=vals)`; 16x faster than Python dict loop at 50,000 rows).
+
+### 2. Formula Column Evaluation + Lookup
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_linear_lookup` | 8.431 | 85.7 |
+| 1,000 | `v2_dict_row_loop` | 3.568 | 96.7 |
+| 1,000 | `v3_dict_vectorized` | **3.432** | 133.6 |
+| 10,000 | `v1_linear_lookup` | 98.244 | 773.6 |
+| 10,000 | `v2_dict_row_loop` | 42.688 | 906.8 |
+| 10,000 | `v3_dict_vectorized` | **17.282** | 1,242.6 |
+| 50,000 | `v1_linear_lookup` | 560.806 | 5,160.6 |
+| 50,000 | `v2_dict_row_loop` | 240.028 | 5,394.0 |
+| 50,000 | `v3_dict_vectorized` | **88.086** | 7,057.9 |
+
+**Winner:** `v3_dict_vectorized` (pre-built dictionary index for O(1) lookup, finishing 50,000 rows in 88.1 ms, well under the 5-second limit).
