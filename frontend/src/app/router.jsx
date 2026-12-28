@@ -16,6 +16,9 @@ import { SignupPage } from "../pages/auth/SignupPage.jsx";
 import { TotpPage } from "../pages/auth/TotpPage.jsx";
 import { HomePage } from "../pages/public/HomePage.jsx";
 import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
+import { DashboardPage } from "../pages/workspace/DashboardPage.jsx";
+import { PredictSetupPage } from "../pages/workspace/PredictSetupPage.jsx";
+import { PredictionsPage } from "../pages/workspace/PredictionsPage.jsx";
 import { ResultsPage } from "../pages/workspace/ResultsPage.jsx";
 import { WorkspacePage } from "../pages/workspace/WorkspacePage.jsx";
 
@@ -53,7 +56,10 @@ export const router = createBrowserRouter([
         element: <WorkspaceLayout />,
         children: [
           { path: "/workspace", element: <WorkspacePage /> },
+          { path: "/workspace/dashboard", element: <DashboardPage /> },
+          { path: "/workspace/predict", element: <PredictSetupPage /> },
           { path: "/workspace/results", element: <ResultsPage /> },
+          { path: "/workspace/predictions", element: <PredictionsPage /> },
         ],
       },
       {
