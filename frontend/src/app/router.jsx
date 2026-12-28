@@ -6,16 +6,24 @@ import { AuthLayout } from "../templates/layouts/AuthLayout.jsx";
 import { PublicLayout } from "../templates/layouts/PublicLayout.jsx";
 import { WorkspaceLayout } from "../templates/layouts/WorkspaceLayout.jsx";
 import { ChangePasswordPage } from "../pages/account/ChangePasswordPage.jsx";
+import { HistoryPage } from "../pages/account/HistoryPage.jsx";
 import { PlanPage } from "../pages/account/PlanPage.jsx";
+import { ProfilePage } from "../pages/account/ProfilePage.jsx";
+import { AdminAnalyticsPage } from "../pages/admin/AdminAnalyticsPage.jsx";
+import { AdminAuditPage } from "../pages/admin/AdminAuditPage.jsx";
 import { AdminPaymentsPage } from "../pages/admin/AdminPaymentsPage.jsx";
+import { AdminUsersPage } from "../pages/admin/AdminUsersPage.jsx";
 import { AdminLoginPage } from "../pages/auth/AdminLoginPage.jsx";
 import { CheckEmailPage } from "../pages/auth/CheckEmailPage.jsx";
 import { LoginPage } from "../pages/auth/LoginPage.jsx";
 import { ResetPasswordPage } from "../pages/auth/ResetPasswordPage.jsx";
 import { SignupPage } from "../pages/auth/SignupPage.jsx";
 import { TotpPage } from "../pages/auth/TotpPage.jsx";
+import { AboutProductPage } from "../pages/public/AboutProductPage.jsx";
 import { HomePage } from "../pages/public/HomePage.jsx";
+import { ManualPage } from "../pages/public/ManualPage.jsx";
 import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
+import { TeamPage } from "../pages/public/TeamPage.jsx";
 import { DashboardPage } from "../pages/workspace/DashboardPage.jsx";
 import { PredictSetupPage } from "../pages/workspace/PredictSetupPage.jsx";
 import { PredictionsPage } from "../pages/workspace/PredictionsPage.jsx";
@@ -27,6 +35,9 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
+      { path: "/about-product", element: <AboutProductPage /> },
+      { path: "/team", element: <TeamPage /> },
+      { path: "/manual", element: <ManualPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
@@ -64,7 +75,11 @@ export const router = createBrowserRouter([
       },
       {
         element: <AccountLayout />,
-        children: [{ path: "/plan", element: <PlanPage /> }],
+        children: [
+          { path: "/plan", element: <PlanPage /> },
+          { path: "/history", element: <HistoryPage /> },
+          { path: "/profile", element: <ProfilePage /> },
+        ],
       },
     ],
   },
@@ -77,7 +92,12 @@ export const router = createBrowserRouter([
       },
       {
         element: <AdminLayout />,
-        children: [{ path: "/admin/payments", element: <AdminPaymentsPage /> }],
+        children: [
+          { path: "/admin/payments", element: <AdminPaymentsPage /> },
+          { path: "/admin/users", element: <AdminUsersPage /> },
+          { path: "/admin/analytics", element: <AdminAnalyticsPage /> },
+          { path: "/admin/audit", element: <AdminAuditPage /> },
+        ],
       },
     ],
   },

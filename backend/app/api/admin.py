@@ -10,6 +10,7 @@ from app.core.roles import require_admin
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
 from app.services.admin import AdminRepository
 from app.services.email import EmailOutboxService
+from app.services.email.outbox import render_email_template
 from app.services.payments import PaymentRepository
 from app.services.tokens import TokenService
 
@@ -72,12 +73,16 @@ def approve_payment(
 
     recipient = admin_repo.get_user_email(target_user_id)
     if recipient:
+        html_body, text_body = render_email_template(
+            "payment_approved",
+            {"premium_until": premium_until.strftime("%Y-%m-%d")},
+        )
         outbox_service.send_templated(
             template="payment_approved",
             recipient=recipient,
             idempotency_key=f"payment_approved:{request_id}",
-            html="<p>Your FocusDA Premium upgrade is now active for 30 days.</p>",
-            text="Your FocusDA Premium upgrade is now active for 30 days.",
+            html=html_body,
+            text=text_body,
         )
 
     return updated
@@ -125,12 +130,16 @@ def reject_payment(
 
     recipient = admin_repo.get_user_email(target_user_id)
     if recipient:
+        html_body, text_body = render_email_template(
+            "payment_rejected",
+            {"reason": body.reason.strip()},
+        )
         outbox_service.send_templated(
             template="payment_rejected",
             recipient=recipient,
             idempotency_key=f"payment_rejected:{request_id}",
-            html=f"<p>Your payment request was rejected: {body.reason.strip()}</p>",
-            text=f"Your payment request was rejected: {body.reason.strip()}",
+            html=html_body,
+            text=text_body,
         )
 
     return updated

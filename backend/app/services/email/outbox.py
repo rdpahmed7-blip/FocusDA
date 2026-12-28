@@ -1,7 +1,9 @@
+import html
 import json
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from string import Template
 from typing import Any, Protocol
 from uuid import uuid4
 
@@ -12,6 +14,7 @@ from app.services.email.base import EmailProvider
 EMAIL_SUBJECTS_PATH = (
     Path(__file__).resolve().parents[4] / "shared" / "content" / "email_subjects.json"
 )
+EMAIL_TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates" / "email"
 RETRY_MINUTES = (1, 5, 15)
 
 
@@ -19,6 +22,21 @@ RETRY_MINUTES = (1, 5, 15)
 def load_email_subjects() -> dict[str, str]:
     with EMAIL_SUBJECTS_PATH.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def render_email_template(
+    template_name: str,
+    context: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Render HTML (escaped) and plain-text email templates from app/templates/email/."""
+    ctx = context or {}
+    html_ctx = {k: html.escape(str(v)) for k, v in ctx.items()}
+    text_ctx = {k: str(v) for k, v in ctx.items()}
+    html_path = EMAIL_TEMPLATES_DIR / f"{template_name}.html"
+    txt_path = EMAIL_TEMPLATES_DIR / f"{template_name}.txt"
+    html_body = Template(html_path.read_text(encoding="utf-8")).safe_substitute(html_ctx)
+    text_body = Template(txt_path.read_text(encoding="utf-8")).safe_substitute(text_ctx)
+    return html_body, text_body
 
 
 class OutboxRepository(Protocol):

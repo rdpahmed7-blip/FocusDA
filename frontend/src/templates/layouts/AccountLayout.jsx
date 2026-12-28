@@ -9,7 +9,9 @@ export function AccountLayout() {
         </Link>
         <nav className="topbar-nav" aria-label="Account navigation">
           <Link to="/workspace">Workspace</Link>
+          <Link to="/history">History</Link>
           <Link to="/plan">Plan</Link>
+          <Link to="/profile">Profile</Link>
         </nav>
       </header>
       <main className="main-container">

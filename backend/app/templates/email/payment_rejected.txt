@@ -1,0 +1,4 @@
+Payment request update
+
+We could not match your payment. Reason: ${reason}
+Please check the transaction ID and submit again.
