@@ -107,6 +107,8 @@ class TokenStore(Protocol):
         window_hours: int,
     ) -> dict[str, Any]: ...
 
+    def latest_debit(self, user_id: UUID, analysis_id: UUID, reason: str) -> UUID | None: ...
+
     def grant_tokens(
         self,
         user_id: UUID,
@@ -228,6 +230,26 @@ class SupabaseTokenStore:
             },
         )
         return rows[0]
+
+    def latest_debit(self, user_id: UUID, analysis_id: UUID, reason: str) -> UUID | None:
+        url = f"{self._base_url}/rest/v1/token_ledger"
+        params = {
+            "user_id": f"eq.{user_id}",
+            "analysis_id": f"eq.{analysis_id}",
+            "reason": f"eq.{reason}",
+            "delta": "lt.0",
+            "select": "id",
+            "order": "created_at.desc",
+            "limit": "1",
+        }
+        if self._client is not None:
+            response = self._client.get(url, params=params, headers=self._headers)
+        else:
+            with httpx.Client(timeout=self._timeout) as client:
+                response = client.get(url, params=params, headers=self._headers)
+        response.raise_for_status()
+        rows = response.json()
+        return UUID(str(rows[0]["id"])) if rows else None
 
     def grant_tokens(
         self,
@@ -448,6 +470,17 @@ class TokenService:
             }
             raise AppError(429, "ANALYSIS_LIMIT_REACHED", message, fix, extra=extra)
         return quota
+
+    def refund_stale_debit(self, user_id: UUID, analysis_id: UUID, reason: str) -> None:
+        """Return the tokens of a run that stopped without reaching its own refund."""
+        debit_id = self._store.latest_debit(user_id, analysis_id, reason)
+        if debit_id is not None:
+            self.refund(
+                user_id=user_id,
+                debit_id=debit_id,
+                idempotency_key=f"refund:stale:{debit_id}",
+                reason=f"{reason}_stale",
+            )
 
     def grant_tokens(
         self,

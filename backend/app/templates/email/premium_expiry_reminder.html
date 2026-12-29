@@ -1,7 +1,6 @@
-<!DOCTYPE html>
-<html>
-<body>
-  <h1>Your FocusDA Premium expires soon</h1>
-  <p>Your Premium plan expires on ${premium_until}. Renew from the Plan page to keep 300 daily tokens and saved report history.</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block heading %}Your FocusDA Premium expires soon{% endblock %}
+{% block content %}
+<p>Your Premium plan ends on {{ premium_until }}. Premium does not renew automatically. When it ends you return to Free, and your saved reports stay readable.</p>
+<p><a href="{{ site_url }}/plan" style="display:inline-block;padding:10px 20px;background:#4A7F78;color:#FFFFFF;border-radius:8px;text-decoration:none;font-weight:600;">Open Plan</a></p>
+{% endblock %}

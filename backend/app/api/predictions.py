@@ -1,6 +1,7 @@
 import contextlib
 import io
 import re
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -9,7 +10,12 @@ import pandas as pd
 from fastapi import APIRouter, Depends, File, Form, Header, Request, UploadFile
 from fastapi.responses import Response
 
-from app.api.analyses import charge_or_402, require_idempotency_key, require_owned_analysis
+from app.api.analyses import (
+    charged_step,
+    column_types_map,
+    require_idempotency_key,
+    require_owned_analysis,
+)
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
@@ -40,7 +46,22 @@ from app.services.storage import AnalysisRepository, StorageService
 from app.services.tokens import TokenService
 
 router = APIRouter(prefix="/api/v1", tags=["predictions"])
-LOOKUP_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+# A leading digit would be read as a number by the formula tokenizer.
+LOOKUP_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+@contextlib.contextmanager
+def explain_bad_inputs() -> Iterator[None]:
+    """Turn a rejected value into a message the user can act on."""
+    try:
+        yield
+    except ValueError as exc:
+        raise AppError(
+            400,
+            "INVALID_PREDICTION_INPUT",
+            str(exc),
+            "Use the same input columns and category values as the training file.",
+        ) from exc
 
 
 def _load_trained_pipeline(
@@ -121,7 +142,7 @@ def validate_formula(
 ) -> dict[str, Any]:
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
-    column_types = {str(c["name"]): str(c["type"]) for c in (analysis.get("columns") or [])}
+    column_types = column_types_map(analysis)
     try:
         ast = compile_formula(body.formula)
         result_type = _infer_formula_type(ast, column_types)
@@ -169,8 +190,8 @@ async def upload_lookup_table(
         raise AppError(
             400,
             "INVALID_LOOKUP_NAME",
-            "Lookup table name may only contain letters, digits, and underscores.",
-            "Rename the lookup table using letters, digits, and underscores.",
+            "Table names use letters, digits and underscores, and cannot start with a digit.",
+            "Rename the lookup table and upload it again.",
         )
 
     settings = request.app.state.settings
@@ -179,6 +200,13 @@ async def upload_lookup_table(
     token_service: TokenService = request.app.state.token_service
 
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+    if any(row["name"] == clean_name for row in analysis_repo.list_lookup_tables(analysis_id)):
+        raise AppError(
+            409,
+            "DUPLICATE_LOOKUP_NAME",
+            f"A lookup table named '{clean_name}' already exists.",
+            "Choose a different name and upload it again.",
+        )
     cost = get_lookup_cost()
     balance = token_service.get_balance(user.id)
     if balance.tokens_left < cost:
@@ -199,6 +227,7 @@ async def upload_lookup_table(
         content=raw_bytes,
         max_upload_mb=settings.MAX_UPLOAD_MB,
         max_rows=settings.LOOKUP_MAX_ROWS,
+        file_size=file.size,
     )
     table_id = uuid4()
     file_path = f"analyses/{user.id}/{analysis_id}/lookups/{table_id}.csv"
@@ -250,15 +279,24 @@ def predict_one(
 
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
     pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
-    charge_or_402(
-        token_service,
-        user_id=user.id,
-        cost=get_single_prediction_cost(),
-        idempotency_key=key,
-        reason="predict_single",
-        analysis_id=analysis_id,
-    )
-    prediction, range_label = predict_single(pipeline, body.values, inputs, ranges=ranges)
+    with (
+        charged_step(
+            token_service,
+            user_id=user.id,
+            cost=get_single_prediction_cost(),
+            idempotency_key=key,
+            reason="predict_single",
+            analysis_id=analysis_id,
+        ),
+        explain_bad_inputs(),
+    ):
+        prediction, range_label = predict_single(
+            pipeline,
+            body.values,
+            inputs,
+            column_types=column_types_map(analysis),
+            ranges=ranges,
+        )
     return {"prediction": prediction, "range_label": range_label}
 
 
@@ -287,28 +325,27 @@ async def predict_batch_file(
         content=raw_bytes,
         max_upload_mb=settings.MAX_UPLOAD_MB,
         max_rows=settings.MAX_ROWS,
+        file_size=file.size,
     )
-    cost = get_batch_prediction_cost(len(df))
-    spend = charge_or_402(
-        token_service,
-        user_id=user.id,
-        cost=cost,
-        idempotency_key=key,
-        reason="predict_batch",
-        analysis_id=analysis_id,
-    )
-    try:
-        out_df = predict_batch(pipeline, df, inputs, ranges=ranges)
-        csv_bytes = dataframe_to_csv_bytes(out_df)
-    except Exception:
-        if spend.ledger_id is not None:
-            token_service.refund(
-                user_id=user.id,
-                debit_id=spend.ledger_id,
-                idempotency_key=f"refund:{key}",
-                reason="predict_batch_failed",
-            )
-        raise
+    with (
+        charged_step(
+            token_service,
+            user_id=user.id,
+            cost=get_batch_prediction_cost(max(1, len(df))),
+            idempotency_key=key,
+            reason="predict_batch",
+            analysis_id=analysis_id,
+        ),
+        explain_bad_inputs(),
+    ):
+        out_df = predict_batch(
+            pipeline,
+            df,
+            inputs,
+            column_types=column_types_map(analysis),
+            ranges=ranges,
+        )
+    csv_bytes = dataframe_to_csv_bytes(out_df)
 
     return Response(
         content=csv_bytes,
@@ -342,38 +379,31 @@ def predict_what_if_scenarios(
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
     pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
 
-    cost = get_what_if_cost(len(body.scenarios))
-    spend = charge_or_402(
-        token_service,
-        user_id=user.id,
-        cost=cost,
-        idempotency_key=key,
-        reason="predict_what_if",
-        analysis_id=analysis_id,
-    )
-    try:
-        lookup_rows = analysis_repo.list_lookup_tables(analysis_id)
-        lookups: dict[str, pd.DataFrame] = {}
-        for row in lookup_rows:
-            tbl_bytes = storage_service.download_bytes(str(row["file_path"]))
-            lookups[str(row["name"])] = pd.read_csv(io.BytesIO(tbl_bytes))
-
+    with (
+        charged_step(
+            token_service,
+            user_id=user.id,
+            cost=get_what_if_cost(len(body.scenarios)),
+            idempotency_key=key,
+            reason="predict_what_if",
+            analysis_id=analysis_id,
+        ),
+        explain_bad_inputs(),
+    ):
+        lookups = {
+            str(row["name"]): pd.read_csv(
+                io.BytesIO(storage_service.download_bytes(str(row["file_path"])))
+            )
+            for row in analysis_repo.list_lookup_tables(analysis_id)
+        }
         results = predict_what_if(
             pipeline,
             body.scenarios,
             inputs,
+            column_types=column_types_map(analysis),
             formulas=body.formulas or None,
             lookup_tables=lookups or None,
             ranges=ranges,
         )
-    except Exception:
-        if spend.ledger_id is not None:
-            token_service.refund(
-                user_id=user.id,
-                debit_id=spend.ledger_id,
-                idempotency_key=f"refund:{key}",
-                reason="predict_what_if_failed",
-            )
-        raise
 
     return {"predictions": results}

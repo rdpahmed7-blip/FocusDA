@@ -3,6 +3,7 @@ import hmac
 from fastapi import APIRouter, Header, Request
 
 from app.core.errors import AppError
+from app.services.notifications import retry_due_emails
 from app.services.plans import get_limits
 from app.services.retention import RetentionRepository, run_cleanup
 from app.services.storage import StorageService
@@ -34,8 +35,15 @@ def trigger_cleanup(
     retention_repo: RetentionRepository = request.app.state.retention_repo
     storage_service: StorageService = request.app.state.storage_service
     outbox_days = int(get_limits()["email_outbox_retention_days"])
-    return run_cleanup(
+    counts = run_cleanup(
         retention_repo,
         storage_service,
         outbox_retention_days=outbox_days,
     )
+    counts["retried_emails"] = retry_due_emails(
+        request.app.state.outbox_service,
+        request.app.state.payment_repo,
+        request.app.state.auth_repo,
+        settings,
+    )
+    return counts

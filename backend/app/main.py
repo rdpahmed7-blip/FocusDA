@@ -16,13 +16,7 @@ from app.core.errors import register_error_handlers
 from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
 from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
-from app.services.email import (
-    ConsoleEmailProvider,
-    EmailOutboxService,
-    EmailProvider,
-    ResendEmailProvider,
-    SupabaseOutboxRepository,
-)
+from app.services.email import build_outbox_service
 from app.services.payments import SupabasePaymentRepository
 from app.services.retention import SupabaseRetentionRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
@@ -76,23 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         secret_key=active_settings.SUPABASE_SECRET_KEY,
     )
     application.state.rate_limiter = RateLimiter()
-    email_provider: EmailProvider = (
-        ResendEmailProvider(
-            api_key=active_settings.EMAIL_API_KEY,
-            sender=active_settings.EMAIL_FROM,
-            timeout_seconds=float(active_settings.EMAIL_TIMEOUT_SECONDS),
-        )
-        if active_settings.EMAIL_PROVIDER == "resend"
-        else ConsoleEmailProvider()
-    )
-    application.state.outbox_service = EmailOutboxService(
-        repo=SupabaseOutboxRepository(
-            supabase_url=active_settings.SUPABASE_URL,
-            secret_key=active_settings.SUPABASE_SECRET_KEY,
-        ),
-        provider=email_provider,
-        reply_to=active_settings.EMAIL_REPLY_TO,
-    )
+    application.state.outbox_service = build_outbox_service(active_settings)
 
     application.add_middleware(
         CORSMiddleware,

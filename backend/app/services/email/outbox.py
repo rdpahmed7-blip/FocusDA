@@ -1,20 +1,18 @@
-import html
 import json
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from string import Template
 from typing import Any, Protocol
 from uuid import uuid4
 
 import httpx
 
 from app.services.email.base import EmailProvider
+from app.services.templates import render_template
 
 EMAIL_SUBJECTS_PATH = (
     Path(__file__).resolve().parents[4] / "shared" / "content" / "email_subjects.json"
 )
-EMAIL_TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates" / "email"
 RETRY_MINUTES = (1, 5, 15)
 
 
@@ -28,15 +26,12 @@ def render_email_template(
     template_name: str,
     context: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
-    """Render HTML (escaped) and plain-text email templates from app/templates/email/."""
+    """Render the HTML and plain-text versions of an email."""
     ctx = context or {}
-    html_ctx = {k: html.escape(str(v)) for k, v in ctx.items()}
-    text_ctx = {k: str(v) for k, v in ctx.items()}
-    html_path = EMAIL_TEMPLATES_DIR / f"{template_name}.html"
-    txt_path = EMAIL_TEMPLATES_DIR / f"{template_name}.txt"
-    html_body = Template(html_path.read_text(encoding="utf-8")).safe_substitute(html_ctx)
-    text_body = Template(txt_path.read_text(encoding="utf-8")).safe_substitute(text_ctx)
-    return html_body, text_body
+    return (
+        render_template(f"email/{template_name}.html", ctx),
+        render_template(f"email/{template_name}.txt", ctx),
+    )
 
 
 class OutboxRepository(Protocol):
@@ -47,6 +42,8 @@ class OutboxRepository(Protocol):
         recipient: str,
         idempotency_key: str,
     ) -> dict[str, Any]: ...
+
+    def list_due(self, now: datetime) -> list[dict[str, Any]]: ...
 
     def mark_sent(self, outbox_id: str, provider_message_id: str | None) -> None: ...
 
@@ -123,6 +120,23 @@ class SupabaseOutboxRepository:
         rows = insert_resp.json()
         return rows[0] if rows else payload
 
+    def list_due(self, now: datetime) -> list[dict[str, Any]]:
+        resp = self._request(
+            "GET",
+            "/rest/v1/email_outbox",
+            headers=self._headers,
+            params={
+                "status": "eq.pending",
+                "attempts": "gt.0",
+                "next_attempt_at": f"lte.{now.isoformat()}",
+                "select": "*",
+                "order": "next_attempt_at.asc",
+                "limit": "50",
+            },
+        )
+        resp.raise_for_status()
+        return list(resp.json())
+
     def mark_sent(self, outbox_id: str, provider_message_id: str | None) -> None:
         resp = self._request(
             "PATCH",
@@ -140,7 +154,7 @@ class SupabaseOutboxRepository:
     def mark_retry(
         self, outbox_id: str, attempts: int, next_attempt_at: datetime, error: str
     ) -> None:
-        status = "failed" if attempts >= len(RETRY_MINUTES) else "pending"
+        status = "failed" if attempts > len(RETRY_MINUTES) else "pending"
         resp = self._request(
             "PATCH",
             "/rest/v1/email_outbox",
@@ -186,23 +200,26 @@ class EmailOutboxService:
         if row.get("status") == "sent":
             return row
 
-        subjects = load_email_subjects()
-        subject = subjects.get(template, "FocusDA Notification")
+        return self.deliver(row, html, text)
+
+    def list_due(self, now: datetime) -> list[dict[str, Any]]:
+        return self._repo.list_due(now)
+
+    def deliver(self, row: dict[str, Any], html: str, text: str) -> dict[str, Any]:
+        """Send one outbox row now, or schedule its next retry when the provider fails."""
         try:
             msg_id = self._provider.send(
-                to=recipient,
-                subject=subject,
+                to=row["recipient"],
+                subject=load_email_subjects()[row["template"]],
                 html=html,
                 text=text,
                 reply_to=self._reply_to,
             )
-            self._repo.mark_sent(str(row["id"]), msg_id)
-            row["status"] = "sent"
-            row["provider_message_id"] = msg_id
         except Exception as exc:
             attempts = int(row.get("attempts", 0)) + 1
-            delay_min = RETRY_MINUTES[min(attempts - 1, len(RETRY_MINUTES) - 1)]
+            delay_min = RETRY_MINUTES[min(attempts, len(RETRY_MINUTES)) - 1]
             next_at = datetime.now(UTC) + timedelta(minutes=delay_min)
             self._repo.mark_retry(str(row["id"]), attempts, next_at, type(exc).__name__)
-            row["attempts"] = attempts
-        return row
+            return {**row, "attempts": attempts}
+        self._repo.mark_sent(str(row["id"]), msg_id)
+        return {**row, "status": "sent", "provider_message_id": msg_id}

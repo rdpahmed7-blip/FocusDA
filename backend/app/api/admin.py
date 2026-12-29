@@ -4,14 +4,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 
-from app.core.auth import AuthenticatedUser
+from app.core.auth import AuthenticatedUser, AuthRepository, ProfileRecord
 from app.core.errors import AppError
 from app.core.roles import require_admin
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
 from app.services.admin import AdminRepository
-from app.services.email import EmailOutboxService
-from app.services.email.outbox import render_email_template
-from app.services.payments import PaymentRepository
+from app.services.notifications import send_payment_email
+from app.services.payments import (
+    PaymentRepository,
+    already_reviewed_error,
+    list_flagged_requests,
+)
+from app.services.plans import effective_plan, get_plan_limits
 from app.services.tokens import TokenService
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -22,8 +26,47 @@ def list_payments(
     request: Request,
     _admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> list[dict[str, Any]]:
-    payment_repo: PaymentRepository = request.app.state.payment_repo
-    return payment_repo.list_all()
+    return list_flagged_requests(
+        request.app.state.payment_repo,
+        get_plan_limits("premium").price_pkr,
+        request.app.state.admin_repo.list_user_emails(),
+    )
+
+
+def _get_pending_payment(payment_repo: PaymentRepository, request_id: UUID) -> dict[str, Any]:
+    payment = payment_repo.get_request(request_id)
+    if payment is None:
+        raise AppError(404, "NOT_FOUND", "Payment request not found.", "Check the request ID.")
+    if payment.get("status") != "pending":
+        raise already_reviewed_error()
+    return payment
+
+
+def _finish_review(
+    request: Request,
+    admin: AuthenticatedUser,
+    payment: dict[str, Any],
+    details: dict[str, Any],
+    premium_until: datetime | None = None,
+) -> None:
+    """Audit the decision, then email the user about it."""
+    admin_repo: AdminRepository = request.app.state.admin_repo
+    user_id = UUID(str(payment["user_id"]))
+    admin_repo.log_action(
+        admin_id=admin.id,
+        action=f"payment_{payment['status']}",
+        target_user=user_id,
+        details={"request_id": str(payment["id"]), **details},
+    )
+    recipient = admin_repo.get_user_email(user_id)
+    if recipient:
+        send_payment_email(
+            request.app.state.outbox_service,
+            payment,
+            recipient=recipient,
+            premium_until=premium_until,
+            settings=request.app.state.settings,
+        )
 
 
 @router.post("/payments/{request_id}/approve")
@@ -35,56 +78,28 @@ def approve_payment(
     settings = request.app.state.settings
     payment_repo: PaymentRepository = request.app.state.payment_repo
     admin_repo: AdminRepository = request.app.state.admin_repo
-    outbox_service: EmailOutboxService = request.app.state.outbox_service
+    auth_repo: AuthRepository = request.app.state.auth_repo
 
-    payment = payment_repo.get_request(request_id)
-    if payment is None:
-        raise AppError(404, "NOT_FOUND", "Payment request not found.", "Check the request ID.")
-    if payment.get("status") != "pending":
-        raise AppError(
-            409,
-            "ALREADY_REVIEWED",
-            "This payment request has already been reviewed.",
-            "Refresh the payments list.",
-        )
-
+    payment = _get_pending_payment(payment_repo, request_id)
+    user_id = UUID(str(payment["user_id"]))
     now = datetime.now(UTC)
-    premium_until = now + timedelta(days=settings.PAYMENT_DURATION_DAYS)
-    target_user_id = UUID(str(payment["user_id"]))
+    profile = ProfileRecord.from_row(auth_repo.get_profile(user_id) or {"id": user_id})
+    # Paying before the current month ends must not shorten the time already paid for.
+    still_premium = effective_plan(profile.plan, profile.premium_until, now) == "premium"
+    start = profile.premium_until if still_premium else now
+    premium_until = start + timedelta(days=settings.PAYMENT_DURATION_DAYS)
 
-    updated = payment_repo.update_request(
+    updated = payment_repo.review_request(
         request_id,
-        {
-            "status": "approved",
-            "reviewed_by": str(admin.id),
-            "reviewed_at": now.isoformat(),
-        },
+        {"status": "approved", "reviewed_by": str(admin.id), "reviewed_at": now.isoformat()},
     )
     admin_repo.update_user_profile(
-        target_user_id,
+        user_id,
         {"plan": "premium", "premium_until": premium_until.isoformat()},
     )
-    admin_repo.log_action(
-        admin_id=admin.id,
-        action="payment_approved",
-        target_user=target_user_id,
-        details={"request_id": str(request_id), "premium_until": premium_until.isoformat()},
+    _finish_review(
+        request, admin, updated, {"premium_until": premium_until.isoformat()}, premium_until
     )
-
-    recipient = admin_repo.get_user_email(target_user_id)
-    if recipient:
-        html_body, text_body = render_email_template(
-            "payment_approved",
-            {"premium_until": premium_until.strftime("%Y-%m-%d")},
-        )
-        outbox_service.send_templated(
-            template="payment_approved",
-            recipient=recipient,
-            idempotency_key=f"payment_approved:{request_id}",
-            html=html_body,
-            text=text_body,
-        )
-
     return updated
 
 
@@ -96,52 +111,18 @@ def reject_payment(
     admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
     payment_repo: PaymentRepository = request.app.state.payment_repo
-    admin_repo: AdminRepository = request.app.state.admin_repo
-    outbox_service: EmailOutboxService = request.app.state.outbox_service
-
-    payment = payment_repo.get_request(request_id)
-    if payment is None:
-        raise AppError(404, "NOT_FOUND", "Payment request not found.", "Check the request ID.")
-    if payment.get("status") != "pending":
-        raise AppError(
-            409,
-            "ALREADY_REVIEWED",
-            "This payment request has already been reviewed.",
-            "Refresh the payments list.",
-        )
-
-    now = datetime.now(UTC)
-    target_user_id = UUID(str(payment["user_id"]))
-    updated = payment_repo.update_request(
+    _get_pending_payment(payment_repo, request_id)
+    reason = body.reason.strip()
+    updated = payment_repo.review_request(
         request_id,
         {
             "status": "rejected",
-            "reject_reason": body.reason.strip(),
+            "reject_reason": reason,
             "reviewed_by": str(admin.id),
-            "reviewed_at": now.isoformat(),
+            "reviewed_at": datetime.now(UTC).isoformat(),
         },
     )
-    admin_repo.log_action(
-        admin_id=admin.id,
-        action="payment_rejected",
-        target_user=target_user_id,
-        details={"request_id": str(request_id), "reason": body.reason.strip()},
-    )
-
-    recipient = admin_repo.get_user_email(target_user_id)
-    if recipient:
-        html_body, text_body = render_email_template(
-            "payment_rejected",
-            {"reason": body.reason.strip()},
-        )
-        outbox_service.send_templated(
-            template="payment_rejected",
-            recipient=recipient,
-            idempotency_key=f"payment_rejected:{request_id}",
-            html=html_body,
-            text=text_body,
-        )
-
+    _finish_review(request, admin, updated, {"reason": reason})
     return updated
 
 
@@ -151,7 +132,8 @@ def list_users(
     _admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> list[dict[str, Any]]:
     admin_repo: AdminRepository = request.app.state.admin_repo
-    return admin_repo.list_users()
+    emails = admin_repo.list_user_emails()
+    return [{**user, "email": emails.get(str(user["id"]))} for user in admin_repo.list_users()]
 
 
 @router.post("/users/{user_id}/suspend")
@@ -220,7 +202,7 @@ def get_analytics(
     _admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
     admin_repo: AdminRepository = request.app.state.admin_repo
-    return admin_repo.get_analytics_summary()
+    return admin_repo.get_analytics_summary(request.app.state.settings.APP_TIMEZONE)
 
 
 @router.get("/audit-log")

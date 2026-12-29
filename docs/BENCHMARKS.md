@@ -402,3 +402,60 @@ All timings are the median of 5 runs measured with `time.perf_counter()`, and pe
 | 50,000 | `v4_cols_dict_list` | **578.271** | 10,216.5 |
 
 **Winner:** `v4_cols_dict_list` (extracting only referenced columns via `.tolist()` with a reused row dict + dictionary index + cached `.tolist()` return column instead of per-row `DataFrame.iat`; **28x faster** at 50,000 rows, finishing in **578.3 ms**, well under the 5-second limit).
+
+## Document Alignment: Column Units and Values
+
+Measured on Linux (Python 3.13) with the same script.
+
+### 1. Rupee Column Detection (`is_rupee_column`)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_loop` | 1.221 | 9.2 |
+| 1,000 | `v2_vectorized_str` | 2.789 | 141.7 |
+| 1,000 | `v3_value_counts` | 1.810 | 42.4 |
+| 1,000 | `v4_factorize` | 1.040 | 57.8 |
+| 10,000 | `v1_loop` | 12.036 | 83.8 |
+| 10,000 | `v2_vectorized_str` | 11.845 | 1,299.7 |
+| 10,000 | `v3_value_counts` | 10.135 | 324.7 |
+| 10,000 | `v4_factorize` | 6.970 | 480.2 |
+| 50,000 | `v1_loop` | 60.638 | 434.5 |
+| 50,000 | `v2_vectorized_str` | 50.492 | 6,487.1 |
+| 50,000 | `v3_value_counts` | 48.914 | 1,601.5 |
+| 50,000 | `v4_factorize` | **33.820** | 2,071.2 |
+
+**Round 2** (no improvement, so the loop stopped)
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `r1_best_factorize` | 1.005 | 57.8 |
+| 1,000 | `r2_slice_prefix` | 1.453 | 25.6 |
+| 10,000 | `r1_best_factorize` | 6.969 | 480.2 |
+| 10,000 | `r2_slice_prefix` | 10.875 | 236.5 |
+| 50,000 | `r1_best_factorize` | **34.092** | 2,071.2 |
+| 50,000 | `r2_slice_prefix` | 51.980 | 1,174.0 |
+
+**Winner:** `v4_factorize` (checks each distinct value once, then counts rows by code).
+
+### 2. Sorted Category Values for Input Lists
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_loop` | 3.053 | 3.0 |
+| 1,000 | `v2_dropna_unique` | 0.588 | 59.1 |
+| 1,000 | `v3_factorize` | 0.434 | 42.6 |
+| 1,000 | `v4_value_counts` | 0.866 | 11.3 |
+| 10,000 | `v1_loop` | 30.598 | 3.0 |
+| 10,000 | `v2_dropna_unique` | 1.172 | 485.0 |
+| 10,000 | `v3_factorize` | 0.819 | 338.7 |
+| 10,000 | `v4_value_counts` | 1.180 | 19.0 |
+| 50,000 | `v1_loop` | 152.283 | 3.0 |
+| 50,000 | `v2_dropna_unique` | 6.821 | 2,149.5 |
+| 50,000 | `v3_factorize` | **2.119** | 1,425.2 |
+| 50,000 | `v4_value_counts` | 2.290 | 131.9 |
+
+**Winner:** `v3_factorize` (one round only: a second set of variants was not written).

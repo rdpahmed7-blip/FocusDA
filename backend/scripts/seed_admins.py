@@ -6,6 +6,8 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.services.email import EmailOutboxService, build_outbox_service
+from app.services.email.outbox import render_email_template
 
 
 def parse_admin_emails(raw: str | None) -> list[str]:
@@ -56,6 +58,17 @@ def _find_user_id_by_email(
     return None
 
 
+def _send_welcome(outbox_service: EmailOutboxService, email: str, user_id: str, site: str) -> None:
+    html_body, text_body = render_email_template("admin_welcome", {"site_url": site})
+    outbox_service.send_templated(
+        template="admin_welcome",
+        recipient=email,
+        idempotency_key=f"admin_welcome:{user_id}",
+        html=html_body,
+        text=text_body,
+    )
+
+
 def seed_admins(reset: bool = False) -> int:
     settings = get_settings()
     emails = parse_admin_emails(settings.ADMIN_SEED_EMAILS)
@@ -70,6 +83,7 @@ def seed_admins(reset: bool = False) -> int:
 
     base_url = settings.SUPABASE_URL.rstrip("/")
     headers = _admin_headers(settings.SUPABASE_SECRET_KEY)
+    outbox_service = build_outbox_service(settings)
 
     with httpx.Client(timeout=15.0) as client:
         existing_count = _existing_admins(client, base_url, headers)
@@ -121,6 +135,8 @@ def seed_admins(reset: bool = False) -> int:
                 },
             )
             audit_resp.raise_for_status()
+            if action == "admin_seeded":
+                _send_welcome(outbox_service, email, user_id, settings.cors_origins_list[0])
             seeded += 1
 
     return seeded

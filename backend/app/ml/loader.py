@@ -47,6 +47,7 @@ def load_dataframe(
     content: bytes,
     max_upload_mb: int,
     max_rows: int,
+    file_size: int | None = None,
 ) -> pd.DataFrame:
     ext = Path(filename).suffix.lower()
     messages = load_messages()["file_errors"]
@@ -54,14 +55,15 @@ def load_dataframe(
         spec = messages["WRONG_FORMAT"]
         raise AppError(400, "WRONG_FORMAT", spec["message"], spec["fix"])
 
-    size_bytes = len(content)
+    # Callers stop reading just past the limit, so the reported size comes from the upload.
+    size_bytes = max(len(content), file_size or 0)
     if size_bytes > max_upload_mb * 1024 * 1024:
         size_mb = round(size_bytes / (1024 * 1024), 1)
         spec = messages["FILE_TOO_LARGE"]
         raise AppError(
             400,
             "FILE_TOO_LARGE",
-            spec["message"].format(size_mb=size_mb, limit_mb=max_upload_mb),
+            spec["message"].format(size_mb=f"{size_mb:g}", limit_mb=max_upload_mb),
             spec["fix"],
         )
 
@@ -94,8 +96,8 @@ def load_dataframe(
         raise AppError(
             400,
             "TOO_MANY_ROWS",
-            spec["message"].format(row_count=len(df), limit_rows=max_rows),
-            spec["fix"].format(limit_rows=max_rows),
+            spec["message"].format(row_count=f"{len(df):,}", limit_rows=f"{max_rows:,}"),
+            spec["fix"].format(limit_rows=f"{max_rows:,}"),
         )
 
     return df

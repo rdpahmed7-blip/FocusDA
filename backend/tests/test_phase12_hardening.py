@@ -67,6 +67,11 @@ class _FakePaymentRepo:
         return []
 
 
+class _FakeOutboxService:
+    def list_due(self, now: datetime) -> list[dict[str, Any]]:
+        return []
+
+
 class _FakeStorage:
     def __init__(self, fail_paths: set[str] | None = None) -> None:
         self.fail_paths = fail_paths or set()
@@ -143,6 +148,7 @@ def _build_client(
     app.state.token_verifier = _FakeVerifier(user_id)
     app.state.auth_repo = _FakeAuthRepo(user_id)
     app.state.payment_repo = _FakePaymentRepo()
+    app.state.outbox_service = _FakeOutboxService()
     if retention_repo is not None:
         app.state.retention_repo = retention_repo
     if storage is not None:
@@ -179,6 +185,7 @@ def test_cleanup_endpoint_requires_exact_secret_header() -> None:
         "deleted_storage_objects": 0,
         "purged_outbox_rows": 0,
         "storage_errors": 0,
+        "retried_emails": 0,
     }
 
 
@@ -406,7 +413,8 @@ def test_render_and_cron_files_contain_no_secrets() -> None:
     render_yaml = (REPO_ROOT / "render.yaml").read_text(encoding="utf-8")
     assert "--workers 1" in render_yaml
     assert "healthCheckPath: /api/v1/health" in render_yaml
-    assert "staticPublishPath: dist" in render_yaml
+    assert "staticPublishPath: frontend/dist" in render_yaml
+    assert "rootDir: " not in render_yaml
     assert "X-Content-Type-Options" in render_yaml
 
     cron_sql = (REPO_ROOT / "supabase" / "cron" / "cleanup.sql").read_text(encoding="utf-8")

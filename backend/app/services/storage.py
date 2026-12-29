@@ -210,7 +210,10 @@ class SupabaseAnalysisRepository:
                 "user_id": f"eq.{user_id}",
                 "deleted_at": "is.null",
                 "expires_at": f"gt.{now.isoformat()}",
-                "select": "id,status,columns,cleaning_report,created_at,expires_at",
+                "select": (
+                    "id,status,columns,cleaning_report,label,inputs,ranges,task,model_name,"
+                    "metrics,skipped_models,created_at,expires_at"
+                ),
                 "order": "created_at.desc",
             },
         )

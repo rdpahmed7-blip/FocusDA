@@ -4,6 +4,8 @@ from uuid import UUID, uuid4
 
 import httpx
 
+AUTH_USERS_PER_PAGE = 1000
+
 
 class AdminRepository(Protocol):
     def log_action(
@@ -23,7 +25,9 @@ class AdminRepository(Protocol):
 
     def get_user_email(self, user_id: UUID) -> str | None: ...
 
-    def get_analytics_summary(self) -> dict[str, Any]: ...
+    def list_user_emails(self) -> dict[str, str]: ...
+
+    def get_analytics_summary(self, timezone: str) -> dict[str, Any]: ...
 
 
 class SavedReportRepository(Protocol):
@@ -33,13 +37,11 @@ class SavedReportRepository(Protocol):
         user_id: UUID,
         label: str,
         task: str,
-        headline_metric: str,
+        headline_metric: dict[str, Any],
         report_text: str,
     ) -> dict[str, Any]: ...
 
     def list_reports(self, user_id: UUID) -> list[dict[str, Any]]: ...
-
-    def get_report(self, report_id: UUID, user_id: UUID) -> dict[str, Any] | None: ...
 
 
 class SupabaseAdminRepository:
@@ -144,13 +146,32 @@ class SupabaseAdminRepository:
         data = resp.json()
         return str(data["email"]) if data.get("email") else None
 
-    def get_analytics_summary(self) -> dict[str, Any]:
-        users = self.list_users()
-        return {
-            "total_users": len(users),
-            "premium_users": sum(1 for u in users if u.get("plan") == "premium"),
-            "suspended_users": sum(1 for u in users if u.get("status") == "suspended"),
-        }
+    def list_user_emails(self) -> dict[str, str]:
+        emails: dict[str, str] = {}
+        page = 1
+        while True:
+            resp = self._request(
+                "GET",
+                "/auth/v1/admin/users",
+                headers=self._headers,
+                params={"page": str(page), "per_page": str(AUTH_USERS_PER_PAGE)},
+            )
+            resp.raise_for_status()
+            users = resp.json().get("users", [])
+            emails.update({str(u["id"]): str(u["email"]) for u in users if u.get("email")})
+            if len(users) < AUTH_USERS_PER_PAGE:
+                return emails
+            page += 1
+
+    def get_analytics_summary(self, timezone: str) -> dict[str, Any]:
+        resp = self._request(
+            "POST",
+            "/rest/v1/rpc/admin_analytics",
+            headers=self._headers,
+            json_body={"p_timezone": timezone},
+        )
+        resp.raise_for_status()
+        return resp.json()
 
 
 class SupabaseSavedReportRepository:
@@ -190,7 +211,7 @@ class SupabaseSavedReportRepository:
         user_id: UUID,
         label: str,
         task: str,
-        headline_metric: str,
+        headline_metric: dict[str, Any],
         report_text: str,
     ) -> dict[str, Any]:
         headers = {**self._headers, "Prefer": "return=representation"}
@@ -221,19 +242,3 @@ class SupabaseSavedReportRepository:
         )
         resp.raise_for_status()
         return list(resp.json())
-
-    def get_report(self, report_id: UUID, user_id: UUID) -> dict[str, Any] | None:
-        resp = self._request(
-            "GET",
-            "/rest/v1/saved_reports",
-            headers=self._headers,
-            params={
-                "id": f"eq.{report_id}",
-                "user_id": f"eq.{user_id}",
-                "select": "*",
-                "limit": "1",
-            },
-        )
-        resp.raise_for_status()
-        rows = resp.json()
-        return rows[0] if rows else None

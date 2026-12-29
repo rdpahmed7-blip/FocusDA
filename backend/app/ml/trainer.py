@@ -1,6 +1,6 @@
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import numpy as np
@@ -14,7 +14,6 @@ from app.ml.metrics import (
 )
 from app.ml.models import (
     DecisionTreeModel,
-    GradientBoostingModel,
     KNNModel,
     LinearRegressionModel,
     LogisticRegressionModel,
@@ -22,9 +21,10 @@ from app.ml.models import (
 )
 from app.ml.preprocess import Encoder, Imputer, Pipeline, Scaler, normalize_category
 from app.ml.split import kfold_indices, train_test_split_indices
+from app.services.plans import get_limits, load_messages
 
 TaskType = Literal["classification", "regression"]
-MAX_CLASSIFICATION_NUMERIC_UNIQUE = 10
+ACTUAL_VS_PREDICTED_POINTS = 200
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,22 @@ class TrainResult:
     skipped_models: list[str]
     pipeline: Pipeline
     row_count: int
+    warnings: list[str] = field(default_factory=list)
+    actual_vs_predicted: list[list[float]] = field(default_factory=list)
+
+
+def quality_warnings(task: TaskType, y: np.ndarray) -> list[str]:
+    """Return the on-screen warnings for small data and unbalanced classes."""
+    limits = get_limits()
+    messages = load_messages()["status"]
+    warnings: list[str] = []
+    if len(y) < int(limits["small_dataset_rows"]):
+        warnings.append(messages["SMALL_DATASET"].format(row_count=len(y)))
+    if task == "classification":
+        counts = np.unique(y, return_counts=True)[1]
+        if counts.min() / len(y) < float(limits["unbalanced_class_ratio"]):
+            warnings.append(messages["UNBALANCED_CLASSES"])
+    return warnings
 
 
 def detect_task(
@@ -49,7 +65,8 @@ def detect_task(
         return "classification"
     if col_type == "number":
         n_unique = int(df[label_col].dropna().nunique())
-        return "classification" if n_unique <= MAX_CLASSIFICATION_NUMERIC_UNIQUE else "regression"
+        max_classes = int(get_limits()["classification_max_unique_numeric"])
+        return "classification" if n_unique <= max_classes else "regression"
     raise ValueError(f"Column '{label_col}' of type '{col_type}' cannot be used as a label.")
 
 
@@ -63,10 +80,11 @@ def _build_pipeline(
     tree_max_depth: int,
     forest_max_trees: int,
     remaining_budget: float | None,
+    known_categories: dict[str, set[str]],
 ) -> Pipeline:
     steps: list[tuple[str, Any]] = [
         ("imputer", Imputer(numeric_cols=numeric_cols, categorical_cols=categorical_cols)),
-        ("encoder", Encoder(categorical_cols=categorical_cols)),
+        ("encoder", Encoder(categorical_cols, known_categories)),
     ]
     needs_scaler = model_name in {"linear", "logistic", "knn"}
     if needs_scaler:
@@ -81,12 +99,6 @@ def _build_pipeline(
             task=task,
             n_estimators=forest_max_trees,
             max_depth=tree_max_depth,
-            seed=seed,
-            time_budget_seconds=remaining_budget,
-        ),
-        "gradient_boosting": lambda: GradientBoostingModel(
-            task=task,
-            n_estimators=forest_max_trees,
             seed=seed,
             time_budget_seconds=remaining_budget,
         ),
@@ -126,6 +138,12 @@ def train_model(
     categorical_cols = [c for c in input_cols if column_types[c] == "category"]
 
     X_df = valid_df[input_cols]
+    # Only the list of possible values is shared, never statistics: without it a value that
+    # appears in one fold alone would stop the whole training run.
+    known_categories = {
+        col: {normalize_category(v) for v in X_df[col].dropna().unique()}
+        for col in categorical_cols
+    }
     if task == "classification":
         y = np.array([normalize_category(v) for v in valid_df[label_col].tolist()])
     else:
@@ -148,9 +166,9 @@ def train_model(
     )
 
     model_order = (
-        ["logistic", "tree", "knn", "forest", "gradient_boosting"]
+        ["logistic", "tree", "knn", "forest"]
         if task == "classification"
-        else ["linear", "tree", "knn", "forest", "gradient_boosting"]
+        else ["linear", "tree", "knn", "forest"]
     )
     scorer = accuracy_score if task == "classification" else r2_score
 
@@ -176,6 +194,7 @@ def train_model(
                 tree_max_depth=tree_max_depth,
                 forest_max_trees=forest_max_trees,
                 remaining_budget=rem,
+                known_categories=known_categories,
             )
             pipe.fit(X_train_df.iloc[tr_f].reset_index(drop=True), y_train[tr_f])
             preds = pipe.predict(X_train_df.iloc[va_f].reset_index(drop=True))
@@ -193,6 +212,7 @@ def train_model(
         tree_max_depth=tree_max_depth,
         forest_max_trees=forest_max_trees,
         remaining_budget=None,
+        known_categories=known_categories,
     )
     winner_pipeline.fit(X_train_df, y_train)
     test_preds = winner_pipeline.predict(X_test_df)
@@ -210,4 +230,10 @@ def train_model(
         skipped_models=skipped_models,
         pipeline=winner_pipeline,
         row_count=len(valid_df),
+        warnings=quality_warnings(task, y),
+        actual_vs_predicted=(
+            np.column_stack([y_test, test_preds])[:ACTUAL_VS_PREDICTED_POINTS].tolist()
+            if task == "regression"
+            else []
+        ),
     )

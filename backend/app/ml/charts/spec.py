@@ -64,6 +64,37 @@ def _limit_categories(
     return mapped, labels
 
 
+def _describe(
+    rule_key: str, chosen_type: str, columns: list[str], granularity: str, y_col: str
+) -> dict[str, str]:
+    """Name the chart and its axes from the columns it shows."""
+    x_col = next((c for c in columns if c != y_col), columns[0])
+    if rule_key == "one_numeric":
+        title = f"Distribution of {x_col}"
+        axes = ("", x_col) if chosen_type == "box" else (x_col, "Rows")
+    elif rule_key == "one_category":
+        title, axes = f"Rows by {x_col}", (x_col, "Rows")
+    elif rule_key == "two_categories":
+        x_col, series_col = columns[1], columns[0]
+        title = f"{series_col} by {x_col}"
+        axes = (x_col, "Share of rows (%)" if chosen_type == "stacked_column_100" else "Rows")
+    elif rule_key == "date_and_numeric":
+        title, axes = f"{y_col} by {granularity}", (f"{x_col} (by {granularity})", y_col)
+    else:
+        title, axes = f"{y_col} by {x_col}", (x_col, y_col)
+    return {"title": title, "x_title": axes[0], "y_title": axes[1]}
+
+
+def _sort_items(
+    items: list[tuple[str, float]], order: str, other_label: str
+) -> list[tuple[str, float]]:
+    """Order the bars; the grouped tail always stays last."""
+    if order == "desc":
+        return items
+    tail = [item for item in items if item[0] == other_label]
+    return [item for item in reversed(items) if item[0] != other_label] + tail
+
+
 def build_chart_spec(
     df: pd.DataFrame,
     columns: list[str],
@@ -100,6 +131,13 @@ def build_chart_spec(
     legend_pos = opts.get("legend_position", "top")
     if legend_pos not in opts_cfg["legend_positions"]:
         raise ValueError(f"Unsupported legend position: '{legend_pos}'.")
+    sort_order = opts.get("sort", "desc")
+    if sort_order not in opts_cfg["sorts"]:
+        raise ValueError(f"Unsupported sort: '{sort_order}'.")
+    granularity = str(opts.get("granularity", "month"))
+    if granularity not in grouping["date_granularities"]:
+        raise ValueError(f"Unsupported date granularity: '{granularity}'.")
+    y_col = columns[-1]
 
     traces: list[dict[str, Any]] = []
 
@@ -129,12 +167,13 @@ def build_chart_spec(
             top_items=donut_top if is_donut else top_cats,
             other_label=other_label,
         )
+        items = _sort_items(items, sort_order, other_label)
         labels = [k for k, _ in items]
         values = [v for _, v in items]
         traces.append({"type": chosen_type, "labels": labels, "values": values})
 
     elif rule_key == "two_numeric":
-        x_col, y_col = columns
+        x_col = columns[0]
         pair = df[[x_col, y_col]].apply(pd.to_numeric, errors="coerce").dropna()
         x_vals = pair[x_col].to_numpy(dtype=np.float64)
         y_vals = pair[y_col].to_numpy(dtype=np.float64)
@@ -152,7 +191,7 @@ def build_chart_spec(
 
     elif rule_key == "category_and_numeric":
         cat_col = columns[0] if column_types[columns[0]] == "category" else columns[1]
-        num_col = columns[1] if cat_col == columns[0] else columns[0]
+        num_col = y_col = columns[1] if cat_col == columns[0] else columns[0]
         if chosen_type == "box":
             limited, labels = _limit_categories(
                 df[cat_col], max_items=max_cats, top_items=top_cats, other_label=other_label
@@ -172,6 +211,7 @@ def build_chart_spec(
                 top_items=donut_top if is_donut else top_cats,
                 other_label=other_label,
             )
+            items = _sort_items(items, sort_order, other_label)
             labels = [k for k, _ in items]
             values = [v for _, v in items]
             traces.append({"type": chosen_type, "labels": labels, "values": values})
@@ -200,10 +240,7 @@ def build_chart_spec(
 
     elif rule_key == "date_and_numeric":
         date_col = columns[0] if column_types[columns[0]] == "date" else columns[1]
-        num_col = columns[1] if date_col == columns[0] else columns[0]
-        granularity = str(opts.get("granularity", "month"))
-        if granularity not in grouping["date_granularities"]:
-            raise ValueError(f"Unsupported date granularity: '{granularity}'.")
+        num_col = y_col = columns[1] if date_col == columns[0] else columns[0]
         dates = pd.to_datetime(df[date_col], errors="coerce")
         nums = pd.to_numeric(df[num_col], errors="coerce")
         valid = dates.notna() & nums.notna()
@@ -226,11 +263,14 @@ def build_chart_spec(
         "recommended": recommended,
         "allowed": allowed,
         "columns": list(columns),
+        **_describe(rule_key, chosen_type, columns, granularity, y_col),
         "traces": traces,
         "options": {
+            **opts,
             "format": fmt,
             "decimals": decimals,
             "legend_position": legend_pos,
-            **{k: v for k, v in opts.items() if k not in {"format", "decimals", "legend_position"}},
+            "sort": sort_order,
+            "granularity": granularity,
         },
     }

@@ -1,8 +1,11 @@
-<!DOCTYPE html>
-<html>
-<body>
-  <h1>Your FocusDA Premium is active</h1>
-  <p>Your payment request was approved. Premium access is now active until ${premium_until}.</p>
-  <p>You now have 300 tokens per 24 hours, 3 analyses per day, 24-hour data retention, and saved report history.</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block heading %}Your FocusDA Premium is active{% endblock %}
+{% block content %}
+<p>Your payment was approved. Premium started on {{ start_date }} and is active until {{ premium_until }}.</p>
+<ul>
+  <li>{{ analyses }} analyses per 24 hours</li>
+  <li>Model kept for {{ retention_hours }} hours</li>
+  <li>Saved reports and history</li>
+</ul>
+<p><a href="{{ site_url }}/workspace" style="display:inline-block;padding:10px 20px;background:#4A7F78;color:#FFFFFF;border-radius:8px;text-decoration:none;font-weight:600;">Open workspace</a></p>
+{% endblock %}
