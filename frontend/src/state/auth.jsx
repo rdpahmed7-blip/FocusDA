@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client.js";
 import { supabase } from "../api/supabase.js";
 
@@ -8,94 +8,63 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [me, setMe] = useState(null);
   const [aal, setAal] = useState(null);
-  const [loading, setLoading] = useState(Boolean(supabase));
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
+  /** Load the profile of a session; a failure is kept so screens can offer a retry. */
   const refreshMe = useCallback(async (activeSession) => {
-    if (!activeSession?.access_token) {
-      setMe(null);
-      setAal(null);
-      return null;
+    try {
+      const profile = await apiRequest("/me", { accessToken: activeSession.access_token });
+      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      setAal(data?.currentLevel ?? null);
+      setMe(profile);
+      setFailed(false);
+      return profile;
+    } catch (error) {
+      setFailed(true);
+      throw error;
     }
-
-    const profileData = await apiRequest("/api/v1/me", {
-      accessToken: activeSession.access_token,
-    });
-    setMe(profileData);
-
-    if (supabase) {
-      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      setAal(aalData?.currentLevel || null);
-    }
-    return profileData;
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return undefined;
-    }
-
-    let mounted = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!mounted) return;
-      const nextSession = data.session || null;
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
-      if (nextSession) {
-        try {
-          await refreshMe(nextSession);
-        } catch {
-          setMe(null);
-        }
-      }
-      if (mounted) setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-      if (!mounted) return;
-      setSession(nextSession);
-      if (nextSession) {
-        try {
-          await refreshMe(nextSession);
-        } catch {
-          setMe(null);
-        }
-      } else {
+      if (!nextSession) {
         setMe(null);
         setAal(null);
       }
+      if (event !== "INITIAL_SESSION") return;
+      if (!nextSession) {
+        setLoading(false);
+        return;
+      }
+      // Supabase calls made inside this callback would wait for it forever.
+      setTimeout(() => {
+        refreshMe(nextSession)
+          .catch(() => null)
+          .finally(() => setLoading(false));
+      }, 0);
     });
-
-    return () => {
-      mounted = false;
-      listener.subscription.unsubscribe();
-    };
+    return () => data.subscription.unsubscribe();
   }, [refreshMe]);
 
   const signOut = useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    await supabase.auth.signOut();
     setSession(null);
     setMe(null);
     setAal(null);
   }, []);
 
-  const value = {
-    session,
-    me,
-    aal,
-    loading,
-    refreshMe,
-    signOut,
-  };
+  const value = useMemo(
+    () => ({ session, me, aal, loading, failed, refreshMe, signOut }),
+    [session, me, aal, loading, failed, refreshMe, signOut]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used inside AuthProvider.");
-  }
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used inside AuthProvider.");
+  return context;
 }

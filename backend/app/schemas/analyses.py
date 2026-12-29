@@ -24,5 +24,6 @@ class ActiveAnalysisItem(BaseModel):
     model_name: str | None = None
     metrics: dict[str, Any] | None = None
     skipped_models: list[str] | None = None
+    chart_options: dict[str, Any] | None = None
     created_at: datetime
     expires_at: datetime

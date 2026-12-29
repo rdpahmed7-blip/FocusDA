@@ -10,7 +10,25 @@ FocusDA is a tabular data analysis and machine learning web application built wi
 - **Email**: Resend HTTPS API from FastAPI and custom SMTP from Supabase Auth
 - **Shared config/content/design**: `shared/config/`, `shared/content/`, `shared/design/`
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification, [docs/WEBSITE.md](docs/WEBSITE.md) for the public website, [docs/DESIGN.md](docs/DESIGN.md) for the signed-in screens and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
+
+### Where the templates live
+
+| Folder | Contents |
+|---|---|
+| `frontend/src/templates/layouts/` | Page frames: public, auth, account, workspace, admin |
+| `frontend/src/templates/public/` | One template for each public website page |
+| `frontend/src/templates/sections/` | Shared website sections: hero, bands, cards, accordion, footer |
+| `frontend/src/templates/page/` | Signed-in page templates |
+| `backend/app/templates/email/` | Emails sent by the API (HTML and text) |
+| `backend/app/templates/reports/` | The saved text report |
+| `supabase/templates/` | Verification and password reset emails sent by Supabase Auth |
+
+Website text is in `shared/content/site.json`, messages are in `shared/content/messages.json` and the User Manual is in `shared/content/manual/`. Templates hold no copy of their own.
+
+### Why there are two environment files
+
+`backend/.env` holds secrets and is read only by the API. `frontend/.env` holds public `VITE_*` values, which Vite puts into the browser files. Keeping them apart stops a secret from reaching the browser, so do not merge them.
 
 ## Local Setup
 
@@ -63,6 +81,10 @@ Apply the migrations in order against your Supabase Postgres database:
 1. `supabase/migrations/0001_initial_schema.sql`
 2. `supabase/migrations/0002_rls_and_storage.sql`
 3. `supabase/migrations/0003_token_functions.sql`
+4. `supabase/migrations/0004_profile_on_signup.sql`
+5. `supabase/migrations/0005_admin_analytics.sql`
+
+A project that already has the first three needs only 0004 and 0005.
 
 Seed the initial admin accounts (reads password interactively via `getpass`, never stored in files or logs):
 
@@ -108,6 +130,8 @@ Required production safeguards enforced by `backend/app/config.py`:
 
 Before launch:
 
+- Fill in `shared/config/site.json`: support email, launch date and bank details. The build warns about empty values; until they are set, the Contact button is disabled and the plan page shows "(to be added)".
+- Paste `supabase/templates/verification.html` and `password_reset.html` into Supabase Auth > Email Templates
 - Configure Supabase custom SMTP pointing to Resend (port 465 or 587)
 - Verify SPF, DKIM, and DMARC records on the sending domain
 - Set GitHub Actions secrets (`SUPABASE_DB_URL`, `RENDER_DEPLOY_HOOK`)
@@ -126,5 +150,5 @@ The following items require live external infrastructure and must be verified du
 - Live Supabase Postgres + Storage + `pg_cron`/`pg_net` end-to-end cleanup run
 - Live Resend HTTPS email delivery and Supabase custom SMTP (SPF/DKIM/DMARC verification)
 - Live Render free-tier (0.1 CPU, 512 MB RAM) 50,000-row end-to-end upload, training, and prediction benchmark (record real numbers in `docs/BENCHMARKS.md`)
-- Render monorepo build verification that `frontend` `prebuild` can access `../shared/design/tokens.json` when `rootDir: frontend`
+- First Render build with the commands in `render.yaml`, which run from the repository root so that both services can read `shared/`
 - `services/email/ses.py` fallback provider (not yet implemented; only `resend` and `console` exist)

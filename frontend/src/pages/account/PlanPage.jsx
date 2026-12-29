@@ -1,179 +1,156 @@
-import { useCallback, useEffect, useState } from "react";
-import messages from "../../../../shared/content/messages.json";
-import plansConfig from "../../../../shared/config/plans.json";
-import { apiRequest } from "../../api/client.js";
+import { useState } from "react";
+import { Button } from "../../components/ui/Button.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Field } from "../../components/ui/Field.jsx";
+import { Toast } from "../../components/ui/Toast.jsx";
+import { messages, plansConfig, site, siteConfig } from "../../content/site.js";
+import { useAction } from "../../hooks/useAction.js";
+import { useApi, useLoad } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
-import { ListTemplate } from "../../templates/page/ListTemplate.jsx";
+import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { PlanCards } from "../../templates/sections/PlanCards.jsx";
+import { formatAmount, formatDate, formatRecentDate, formatTimeLeft } from "../../utils/format.js";
 
-export function PlanPage() {
-  const { session, me } = useAuth();
-  const accessToken = session?.access_token;
+const PRICE = plansConfig.plans.premium.price_pkr;
+const BANK_LINES = [
+  ["bank_name", "Bank"],
+  ["account_title", "Account title"],
+  ["account_number", "Account no."],
+];
+const STATUS = {
+  pending: {
+    label: "Pending review",
+    tone: "gold",
+    text: "You will get an email when it is approved.",
+  },
+  approved: { label: "Approved", tone: "mint", text: "Your Premium plan is active." },
+  rejected: { label: "Rejected", tone: "error", text: messages.status.PAYMENT_REJECTED },
+};
 
-  const [name, setName] = useState(me?.profile?.name || "");
-  const [amount, setAmount] = useState(String(plansConfig.plans.premium.price_pkr));
-  const [transactionId, setTransactionId] = useState("");
-  const [payments, setPayments] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [statusMsg, setStatusMsg] = useState(null);
-  const [error, setError] = useState(null);
+function UsageCard() {
+  const { plan, profile, usage } = useAuth().me;
+  const { analyses_used: used, analyses_limit: limit, next_analysis_at: next } = usage;
+  const timeLeft = used >= limit && next && formatTimeLeft(next);
+  return (
+    <section className="card">
+      <h2>Usage today</h2>
+      <p>
+        {used} of {limit} used
+      </p>
+      <progress max={limit} value={used} aria-label="Analyses used" />
+      {timeLeft ? <p>Next analysis available in {timeLeft}.</p> : null}
+      {plan === "premium" ? <p>Premium until {formatDate(profile.premium_until)}.</p> : null}
+    </section>
+  );
+}
 
-  const loadPayments = useCallback(async () => {
-    if (!accessToken) return;
-    try {
-      const rows = await apiRequest("/api/v1/payments/mine", { accessToken });
-      setPayments(Array.isArray(rows) ? rows : []);
-    } catch {
-      setPayments([]);
-    }
-  }, [accessToken]);
+function PaymentForm({ onSubmitted }) {
+  const { me } = useAuth();
+  const request = useApi();
+  const { running, error, run } = useAction();
+  const [values, setValues] = useState({
+    amount: String(PRICE),
+    transaction_id: "",
+    name: me.profile.name,
+  });
+  const field = (name) => ({
+    value: values[name],
+    required: true,
+    onChange: (event) => setValues({ ...values, [name]: event.target.value }),
+  });
 
-  useEffect(() => {
-    loadPayments();
-  }, [loadPayments]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    setStatusMsg(null);
-    try {
-      await apiRequest("/api/v1/payments", {
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    run(async () => {
+      await request("/payments", {
         method: "POST",
-        accessToken,
-        body: {
-          name: name.trim(),
-          amount: Number(amount),
-          transaction_id: transactionId.trim(),
-        },
+        body: { ...values, amount: Number(values.amount) },
       });
-      setTransactionId("");
-      setStatusMsg(messages.status.PAYMENT_SUBMITTED);
-      await loadPayments();
-    } catch (err) {
-      setError({ message: err.message, fix: err.fix || "" });
-    } finally {
-      setSubmitting(false);
-    }
+      setValues({ ...values, transaction_id: "" });
+      onSubmitted();
+    });
   };
 
   return (
-    <ListTemplate
-      title="Plan and upgrade"
-      subtitle={`Current plan: ${me?.plan === "premium" ? "Premium" : "Free"}`}
-    >
-      <div className="workspace-upload-grid">
-        <div className="stat-card">
-          <h2 className="section-heading">Free</h2>
-          <p>0 PKR</p>
-          <ul>
-            <li>{plansConfig.plans.free.tokens_per_24h} tokens / 24 hours</li>
-            <li>{plansConfig.plans.free.analyses_per_24h} analysis / 24 hours</li>
-            <li>{plansConfig.plans.free.retention_hours}-hour retention</li>
-          </ul>
+    <form onSubmit={handleSubmit} id="payment-form">
+      <ErrorBanner error={error} />
+      <Field label="Amount paid (Rs.)" type="number" min="1" step="1" {...field("amount")} />
+      <Field label="Transaction ID" maxLength={120} {...field("transaction_id")} />
+      <Field label="Name" maxLength={120} autoComplete="name" {...field("name")} />
+      <Button type="submit" variant="gold" block loading={running}>
+        Submit for review
+      </Button>
+    </form>
+  );
+}
+
+function UpgradeCard({ onSubmitted }) {
+  return (
+    <section className="card">
+      <h2>Upgrade steps</h2>
+      <ol className="steps-list">
+        <li>Pay {formatAmount(PRICE, "Rs.")} to the account below.</li>
+        <li>Enter the amount, transaction ID and name.</li>
+        <li>We review within 24 hours.</li>
+      </ol>
+      <dl className="bank-details">
+        {BANK_LINES.map(([key, label]) => (
+          <div key={key}>
+            <dt>{label}:</dt>
+            <dd>{siteConfig.bank[key] ?? "(to be added)"}</dd>
+          </div>
+        ))}
+      </dl>
+      <PaymentForm onSubmitted={onSubmitted} />
+    </section>
+  );
+}
+
+function RequestStatus({ payment }) {
+  const { label, tone, text } = STATUS[payment.status];
+  return (
+    <section className="card">
+      <h2>Request status</h2>
+      <p className="request-status">
+        <span className={`chip chip-${tone}`}>{label}</span>
+        {formatAmount(payment.amount, "Rs.")} · {payment.transaction_id} · Submitted:{" "}
+        {formatRecentDate(payment.created_at)}
+      </p>
+      <p>{text}</p>
+      {payment.status === "rejected" ? <a href="#payment-form">Submit again</a> : null}
+    </section>
+  );
+}
+
+export function PlanPage() {
+  const { plan } = useAuth().me;
+  const source = useLoad("/payments/mine");
+  const [toast, setToast] = useState("");
+
+  const cards = site.pricing.cards.map((card) => ({
+    ...card,
+    button: undefined,
+    badge: card.name === plansConfig.plans[plan].name ? "Your current plan" : undefined,
+  }));
+
+  return (
+    <LoadedPage title="Plan and upgrade" source={source}>
+      {(payments) => (
+        <div className="plan-page">
+          <div className="stack">
+            <PlanCards cards={cards} />
+            <UsageCard />
+            {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
+          </div>
+          <UpgradeCard
+            onSubmitted={() => {
+              setToast(messages.status.PAYMENT_SUBMITTED);
+              source.reload();
+            }}
+          />
+          <Toast message={toast} setMessage={setToast} />
         </div>
-        <div className="stat-card">
-          <h2 className="section-heading">Premium</h2>
-          <p>PKR {plansConfig.plans.premium.price_pkr} / 30 days</p>
-          <ul>
-            <li>{plansConfig.plans.premium.tokens_per_24h} tokens / 24 hours</li>
-            <li>{plansConfig.plans.premium.analyses_per_24h} analyses / 24 hours</li>
-            <li>{plansConfig.plans.premium.retention_hours}-hour retention &amp; saved history</li>
-          </ul>
-        </div>
-      </div>
-
-      <section className="surface-card" aria-label="Submit payment request">
-        <h2 className="section-heading">Submit upgrade payment</h2>
-        {statusMsg ? (
-          <div className="banner banner-success" role="status">
-            {statusMsg}
-          </div>
-        ) : null}
-        {error ? (
-          <div className="banner banner-error" role="alert">
-            <strong>{error.message}</strong>
-            {error.fix ? <div className="banner-fix">{error.fix}</div> : null}
-          </div>
-        ) : null}
-
-        <form onSubmit={handleSubmit} className="form-card">
-          <div className="field-group">
-            <label htmlFor="pay-name" className="field-label">
-              Account holder name
-            </label>
-            <input
-              id="pay-name"
-              type="text"
-              className="field-input"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="field-group">
-            <label htmlFor="pay-amount" className="field-label">
-              Amount (PKR)
-            </label>
-            <input
-              id="pay-amount"
-              type="number"
-              min="1"
-              className="field-input"
-              required
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div className="field-group">
-            <label htmlFor="pay-tx" className="field-label">
-              Transaction ID
-            </label>
-            <input
-              id="pay-tx"
-              type="text"
-              className="field-input"
-              required
-              value={transactionId}
-              onChange={(e) => setTransactionId(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? "Submitting..." : "Submit payment"}
-          </button>
-        </form>
-      </section>
-
-      <section className="surface-card" aria-label="My payment requests">
-        <h2 className="section-heading">Your payment requests</h2>
-        {payments.length === 0 ? (
-          <p className="muted-text">{messages.empty_states.payments}</p>
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Transaction ID</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.transaction_id}</td>
-                    <td>PKR {p.amount}</td>
-                    <td>
-                      <span className="chip chip-mint">{p.status}</span>
-                    </td>
-                    <td>{p.reject_reason || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </ListTemplate>
+      )}
+    </LoadedPage>
   );
 }

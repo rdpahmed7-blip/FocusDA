@@ -1,104 +1,64 @@
-import { createBrowserRouter } from "react-router-dom";
-import { RequireAdmin, RequireAuth, RequireVerified } from "./guards.jsx";
-import { AccountLayout } from "../templates/layouts/AccountLayout.jsx";
-import { AdminLayout } from "../templates/layouts/AdminLayout.jsx";
-import { AuthLayout } from "../templates/layouts/AuthLayout.jsx";
+import { createBrowserRouter, redirect } from "react-router-dom";
+import { site } from "../content/site.js";
+import { publicRoutes } from "../pages/public/publicRoutes.jsx";
 import { PublicLayout } from "../templates/layouts/PublicLayout.jsx";
-import { WorkspaceLayout } from "../templates/layouts/WorkspaceLayout.jsx";
-import { ChangePasswordPage } from "../pages/account/ChangePasswordPage.jsx";
-import { HistoryPage } from "../pages/account/HistoryPage.jsx";
-import { PlanPage } from "../pages/account/PlanPage.jsx";
-import { ProfilePage } from "../pages/account/ProfilePage.jsx";
-import { AdminAnalyticsPage } from "../pages/admin/AdminAnalyticsPage.jsx";
-import { AdminAuditPage } from "../pages/admin/AdminAuditPage.jsx";
-import { AdminPaymentsPage } from "../pages/admin/AdminPaymentsPage.jsx";
-import { AdminUsersPage } from "../pages/admin/AdminUsersPage.jsx";
-import { AdminLoginPage } from "../pages/auth/AdminLoginPage.jsx";
-import { CheckEmailPage } from "../pages/auth/CheckEmailPage.jsx";
-import { LoginPage } from "../pages/auth/LoginPage.jsx";
-import { ResetPasswordPage } from "../pages/auth/ResetPasswordPage.jsx";
-import { SignupPage } from "../pages/auth/SignupPage.jsx";
-import { TotpPage } from "../pages/auth/TotpPage.jsx";
-import { AboutProductPage } from "../pages/public/AboutProductPage.jsx";
-import { HomePage } from "../pages/public/HomePage.jsx";
-import { ManualPage } from "../pages/public/ManualPage.jsx";
-import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
-import { TeamPage } from "../pages/public/TeamPage.jsx";
-import { DashboardPage } from "../pages/workspace/DashboardPage.jsx";
-import { PredictSetupPage } from "../pages/workspace/PredictSetupPage.jsx";
-import { PredictionsPage } from "../pages/workspace/PredictionsPage.jsx";
-import { ResultsPage } from "../pages/workspace/ResultsPage.jsx";
-import { WorkspacePage } from "../pages/workspace/WorkspacePage.jsx";
+import { LoadError } from "./LoadError.jsx";
+
+// Public pages never wait for the signed-in app or its libraries.
+const screen = (name) => ({
+  lazy: async () => ({ Component: (await import("./appScreens.js"))[name] }),
+});
+const page = (path, name) => ({ path, ...screen(name) });
+const group = (name, children) => ({ ...screen(name), children });
+
+const authPages = group("AuthLayout", [
+  page(site.signup.path, "SignupPage"),
+  page(site.verify.path, "VerifyEmailPage"),
+  page(site.login.path, "LoginPage"),
+  page(site.forgot.path, "ForgotPasswordPage"),
+  page(site.reset.path, "ResetPasswordPage"),
+  page(site.suspended.path, "SuspendedPage"),
+  page("/admin/login", "AdminLoginPage"),
+]);
+
+const passwordPages = group("RequireAuth", [
+  group("AuthLayout", [page("/account/change-password", "ChangePasswordPage")]),
+]);
+
+const userPages = group("RequireVerified", [
+  group("WorkspaceLayout", [
+    page("/workspace", "WorkspacePage"),
+    page("/workspace/dashboard", "DashboardPage"),
+    page("/workspace/predict", "PredictSetupPage"),
+    page("/workspace/results", "ResultsPage"),
+    page("/workspace/predictions", "PredictionsPage"),
+  ]),
+  group("AccountLayout", [
+    page("/plan", "PlanPage"),
+    page("/history", "HistoryPage"),
+    page("/history/:reportId", "HistoryReportPage"),
+    page("/profile", "ProfilePage"),
+  ]),
+]);
+
+const adminPages = group("RequireAdmin", [
+  group("AuthLayout", [page("/admin/totp", "TotpPage")]),
+  group("AdminLayout", [
+    page("/admin/payments", "AdminPaymentsPage"),
+    page("/admin/users", "AdminUsersPage"),
+    page("/admin/analytics", "AdminAnalyticsPage"),
+    page("/admin/audit", "AdminAuditPage"),
+  ]),
+]);
 
 export const router = createBrowserRouter([
   {
-    element: <PublicLayout />,
+    errorElement: <LoadError />,
     children: [
-      { path: "/", element: <HomePage /> },
-      { path: "/about-product", element: <AboutProductPage /> },
-      { path: "/team", element: <TeamPage /> },
-      { path: "/manual", element: <ManualPage /> },
-      { path: "*", element: <NotFoundPage /> },
-    ],
-  },
-  {
-    element: <AuthLayout />,
-    children: [
-      { path: "/signup", element: <SignupPage /> },
-      { path: "/login", element: <LoginPage /> },
-      { path: "/check-email", element: <CheckEmailPage /> },
-      { path: "/reset-password", element: <ResetPasswordPage /> },
-      { path: "/admin/login", element: <AdminLoginPage /> },
-    ],
-  },
-  {
-    element: <RequireAuth />,
-    children: [
-      {
-        element: <AccountLayout />,
-        children: [{ path: "/account/change-password", element: <ChangePasswordPage /> }],
-      },
-    ],
-  },
-  {
-    element: <RequireVerified />,
-    children: [
-      {
-        element: <WorkspaceLayout />,
-        children: [
-          { path: "/workspace", element: <WorkspacePage /> },
-          { path: "/workspace/dashboard", element: <DashboardPage /> },
-          { path: "/workspace/predict", element: <PredictSetupPage /> },
-          { path: "/workspace/results", element: <ResultsPage /> },
-          { path: "/workspace/predictions", element: <PredictionsPage /> },
-        ],
-      },
-      {
-        element: <AccountLayout />,
-        children: [
-          { path: "/plan", element: <PlanPage /> },
-          { path: "/history", element: <HistoryPage /> },
-          { path: "/profile", element: <ProfilePage /> },
-        ],
-      },
-    ],
-  },
-  {
-    element: <RequireAdmin />,
-    children: [
-      {
-        element: <AuthLayout />,
-        children: [{ path: "/admin/totp", element: <TotpPage /> }],
-      },
-      {
-        element: <AdminLayout />,
-        children: [
-          { path: "/admin/payments", element: <AdminPaymentsPage /> },
-          { path: "/admin/users", element: <AdminUsersPage /> },
-          { path: "/admin/analytics", element: <AdminAnalyticsPage /> },
-          { path: "/admin/audit", element: <AdminAuditPage /> },
-        ],
-      },
+      { path: "/check-email", loader: () => redirect(site.verify.path) },
+      { path: "/admin", loader: () => redirect("/admin/payments") },
+      group("AppShell", [authPages, passwordPages, userPages, adminPages]),
+      { element: <PublicLayout />, children: publicRoutes },
     ],
   },
 ]);

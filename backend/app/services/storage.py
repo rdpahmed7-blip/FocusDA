@@ -212,7 +212,7 @@ class SupabaseAnalysisRepository:
                 "expires_at": f"gt.{now.isoformat()}",
                 "select": (
                     "id,status,columns,cleaning_report,label,inputs,ranges,task,model_name,"
-                    "metrics,skipped_models,created_at,expires_at"
+                    "metrics,skipped_models,chart_options,created_at,expires_at"
                 ),
                 "order": "created_at.desc",
             },

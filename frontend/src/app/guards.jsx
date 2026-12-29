@@ -1,76 +1,59 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { ErrorState, LoadingState } from "../components/ui/PageState.jsx";
+import { site } from "../content/site.js";
 import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
 import { useAuth } from "../state/auth.jsx";
-import messages from "../../../shared/content/messages.json";
 
-export function RequireAuth() {
-  const { session, me, loading } = useAuth();
+const PASSWORD_PATH = "/account/change-password";
+const TOTP_PATH = "/admin/totp";
+
+/** Return the screen that must replace the page for a signed-in area, if any. */
+function useBlockingScreen() {
+  const { session, me, loading, failed, refreshMe } = useAuth();
   const location = useLocation();
 
-  if (loading) {
-    return <p className="status-text">Loading...</p>;
+  if (loading) return <LoadingState />;
+  if (!session) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!me) {
+    return failed ? (
+      <ErrorState onRetry={() => refreshMe(session).catch(() => null)} />
+    ) : (
+      <LoadingState />
+    );
   }
-  if (!session) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
+  if (me.profile.status === "suspended") return <Navigate to={site.suspended.path} replace />;
   if (
-    me?.profile?.role === "admin" &&
+    me.profile.role === "admin" &&
     me.profile.must_change_password &&
-    location.pathname !== "/account/change-password"
+    location.pathname !== PASSWORD_PATH
   ) {
-    return <Navigate to="/account/change-password" replace />;
+    return <Navigate to={PASSWORD_PATH} replace />;
   }
-  return <Outlet />;
+  return null;
+}
+
+export function RequireAuth() {
+  return useBlockingScreen() ?? <Outlet />;
 }
 
 export function RequireVerified() {
-  const { session, me, loading } = useAuth();
-  const location = useLocation();
-
-  if (loading) {
-    return <p className="status-text">Loading...</p>;
-  }
-  if (!session) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-  if (!session.user?.email_confirmed_at) {
-    return <Navigate to="/check-email" replace />;
-  }
-  if (me?.profile?.status === "suspended") {
-    return (
-      <div className="banner banner-error" role="alert">
-        {messages.status.SUSPENDED_ACCOUNT}
-      </div>
-    );
-  }
-  if (me?.profile?.role === "admin" && me.profile.must_change_password) {
-    return <Navigate to="/account/change-password" replace />;
+  const blocked = useBlockingScreen();
+  const { session } = useAuth();
+  if (blocked) return blocked;
+  if (!session.user.email_confirmed_at) {
+    return <Navigate to={site.verify.path} state={{ email: session.user.email }} replace />;
   }
   return <Outlet />;
 }
 
 export function RequireAdmin() {
   const { session, me, aal, loading } = useAuth();
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const blocked = useBlockingScreen();
 
-  if (loading) {
-    return <p className="status-text">Loading...</p>;
-  }
-  if (!session || me?.profile?.role !== "admin") {
-    return <NotFoundPage />;
-  }
-  if (me.profile.status === "suspended") {
-    return (
-      <div className="banner banner-error" role="alert">
-        {messages.status.SUSPENDED_ACCOUNT}
-      </div>
-    );
-  }
-  if (me.profile.must_change_password) {
-    return <Navigate to="/account/change-password" replace />;
-  }
-  if (aal !== "aal2" && location.pathname !== "/admin/totp") {
-    return <Navigate to="/admin/totp" replace />;
-  }
+  // Visitors and ordinary users must not learn that an admin area exists.
+  if (!loading && (!session || (me && me.profile.role !== "admin"))) return <NotFoundPage />;
+  if (blocked) return blocked;
+  if (aal !== "aal2" && pathname !== TOTP_PATH) return <Navigate to={TOTP_PATH} replace />;
   return <Outlet />;
 }

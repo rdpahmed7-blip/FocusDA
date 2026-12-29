@@ -10,6 +10,8 @@
   --color-success: #2E7D5B;
   --color-error: #B3392F;
   --color-white: #FFFFFF;
+  --color-teal-dark: #3B665F;
+  --color-gold-dark: #D9A53A;
   --color-chart-1: #4A7F78;
   --color-chart-2: #182040;
   --color-chart-3: #E7B755;
@@ -56,6 +58,13 @@
   --layout-control-height: 40px;
   --layout-table-row-height: 40px;
   --layout-touch-target-min: 44px;
+  --layout-header-height: 72px;
+  --layout-header-height-condensed: 60px;
+  --layout-section-gap: 96px;
+  --layout-section-gap-mobile: 56px;
+  --layout-reading-width: 720px;
+  --layout-form-width: 440px;
+  --layout-form-width-wide: 640px;
   --breakpoint-tablet: 640px;
   --breakpoint-desktop: 1024px;
 }

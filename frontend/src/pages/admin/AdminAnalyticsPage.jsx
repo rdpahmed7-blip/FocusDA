@@ -1,45 +1,62 @@
-import { useEffect, useState } from "react";
-import { apiRequest } from "../../api/client.js";
-import { useAuth } from "../../state/auth.jsx";
-import { ListTemplate } from "../../templates/page/ListTemplate.jsx";
+import { useMemo } from "react";
+import { ChartCard } from "../../components/charts/ChartCard.jsx";
+import { localSpec } from "../../components/charts/chartSpec.js";
+import { StatCard } from "../../components/ui/StatCard.jsx";
+import { useLoad } from "../../hooks/useApi.js";
+import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { formatNumber } from "../../utils/format.js";
+
+const COUNTS = [
+  ["active_users", "Active users"],
+  ["total_users", "All users"],
+  ["premium_users", "Premium users"],
+  ["suspended_users", "Suspended users"],
+];
+
+function toSpecs({ analyses_per_day: days, monthly_revenue: months }) {
+  return [
+    localSpec({
+      type: "line",
+      title: "Analyses per day",
+      xTitle: "Day",
+      yTitle: "Analyses",
+      trace: { x: days.map(({ day }) => day), y: days.map(({ count }) => count) },
+    }),
+    localSpec({
+      type: "column",
+      title: "Monthly revenue",
+      xTitle: "Month",
+      yTitle: "Revenue",
+      unit: "Rs.",
+      trace: {
+        labels: months.map(({ month }) => month),
+        values: months.map(({ amount }) => amount),
+      },
+    }),
+  ];
+}
+
+function Analytics({ data }) {
+  const specs = useMemo(() => toSpecs(data), [data]);
+  return (
+    <div className="stack">
+      <div className="stat-grid">
+        {COUNTS.map(([key, label]) => (
+          <StatCard key={key} large label={label} value={formatNumber(data[key])} />
+        ))}
+      </div>
+      {specs.map((spec) => (
+        <ChartCard key={spec.title} spec={spec} />
+      ))}
+    </div>
+  );
+}
 
 export function AdminAnalyticsPage() {
-  const { session } = useAuth();
-  const [summary, setSummary] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!session?.access_token) return;
-    apiRequest("/api/v1/admin/analytics", { accessToken: session.access_token })
-      .then((data) => setSummary(data))
-      .catch((err) => setError(err.message));
-  }, [session?.access_token]);
-
+  const source = useLoad("/admin/analytics");
   return (
-    <ListTemplate title="Analytics" subtitle="Platform usage summary.">
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      {summary ? (
-        <div className="metrics-grid">
-          <div className="stat-card">
-            <span className="stat-label">Total users</span>
-            <strong className="stat-value">{summary.total_users ?? 0}</strong>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Premium users</span>
-            <strong className="stat-value">{summary.premium_users ?? 0}</strong>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Suspended users</span>
-            <strong className="stat-value">{summary.suspended_users ?? 0}</strong>
-          </div>
-        </div>
-      ) : (
-        <p className="status-text">Loading analytics...</p>
-      )}
-    </ListTemplate>
+    <LoadedPage title="Analytics" source={source}>
+      {(data) => <Analytics data={data} />}
+    </LoadedPage>
   );
 }

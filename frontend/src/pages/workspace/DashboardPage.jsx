@@ -1,219 +1,196 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import messages from "../../../../shared/content/messages.json";
-import { apiRequest } from "../../api/client.js";
+import { useEffect, useMemo, useState } from "react";
 import { ChartCard } from "../../components/charts/ChartCard.jsx";
 import { ChartOptions } from "../../components/charts/ChartOptions.jsx";
+import { valueFormat } from "../../components/charts/chartSpec.js";
+import { chartFullName, chartTypeName } from "../../components/charts/chartText.js";
+import { Button, ButtonLink } from "../../components/ui/Button.jsx";
+import { Drawer } from "../../components/ui/Drawer.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Icon } from "../../components/ui/Icon.jsx";
+import { Spinner } from "../../components/ui/Spinner.jsx";
+import { AttributeList } from "../../components/workspace/AttributeList.jsx";
+import { useApi } from "../../hooks/useApi.js";
+import { useSlowWait } from "../../hooks/useSlowWait.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
-import { useAuth } from "../../state/auth.jsx";
 import { StepTemplate } from "../../templates/page/StepTemplate.jsx";
 
-export function DashboardPage() {
-  const navigate = useNavigate();
-  const { session } = useAuth();
-  const { activeAnalysis, hasData } = useActiveAnalysis();
+const MAX_SELECTED = 2;
 
-  const [selectedCols, setSelectedCols] = useState([]);
-  const [chartType, setChartType] = useState(null);
-  const [options, setOptions] = useState({
-    format: "number",
-    decimals: 2,
-    sort: "none",
-    legend_position: "top",
-    labels: false,
-    totals: false,
-  });
-  const [chartData, setChartData] = useState(null);
-  const [savedViews, setSavedViews] = useState([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+/** Start with a trend when there is one to show, otherwise with a comparison. */
+function firstSelection(columns) {
+  const nameOf = (type) => columns.find((column) => column.type === type)?.name;
+  const number = nameOf("number");
+  const group = nameOf("date") ?? nameOf("category");
+  return [number && group, number ?? nameOf("category")].filter(Boolean);
+}
 
-  const columns = (activeAnalysis?.columns || []).filter((c) => c.type !== "free_text");
+/** View of newly chosen attributes: recommended chart, and rupees for amounts in rupees. */
+function newView(columns, selected) {
+  const chosen = selected.map((name) => columns.find((column) => column.name === name));
+  const measure = chosen.findLast(({ type }) => type === "number");
+  return {
+    columns: selected,
+    type: null,
+    options: { format: valueFormat(measure?.unit) },
+  };
+}
 
-  const fetchChart = useCallback(
-    async (cols, typeOverride, opts) => {
-      if (!activeAnalysis?.id || cols.length === 0) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await apiRequest(`/api/v1/analyses/${activeAnalysis.id}/chart`, {
-          method: "POST",
-          accessToken: session?.access_token,
-          body: {
-            columns: cols,
-            type: typeOverride || null,
-            options: opts,
-          },
-        });
-        setChartData(res);
-        setChartType(res.spec?.type || res.recommended_type);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [activeAnalysis?.id, session?.access_token]
-  );
+function savedView({ columns, chart_options: saved }) {
+  return saved?.columns ? saved : newView(columns, firstSelection(columns));
+}
+
+/** Ask the server for the chart of a view; an answer to an older view is dropped. */
+function useChart(analysisId, view) {
+  const request = useApi();
+  const [state, setState] = useState({ chart: null, error: null, view: null });
 
   useEffect(() => {
-    if (!hasData || columns.length === 0 || selectedCols.length > 0) return;
-    const cat = columns.find((c) => c.type === "category");
-    const num = columns.find((c) => c.type === "number");
-    const initial = cat && num ? [cat.name, num.name] : [columns[0].name];
-    setSelectedCols(initial);
-    fetchChart(initial, null, options);
-  }, [hasData, columns, selectedCols.length, fetchChart, options]);
+    if (view.columns.length === 0) return undefined;
+    let current = true;
+    request(`/analyses/${analysisId}/chart`, { method: "POST", body: view })
+      .then((chart) => current && setState({ chart, error: null, view }))
+      .catch((error) => current && setState({ chart: null, error, view }));
+    return () => {
+      current = false;
+    };
+  }, [request, analysisId, view]);
 
-  if (!hasData) {
-    return (
-      <StepTemplate title="Dashboard" subtitle={messages.ui.step_locked}>
-        <div className="banner banner-warn" role="alert">
-          {messages.ui.step_locked}.{" "}
-          <Link to="/workspace">Go to Upload & clean</Link>
-        </div>
-      </StepTemplate>
-    );
-  }
+  return { ...state, loading: state.view !== view };
+}
 
-  const toggleColumn = (colName) => {
-    let next;
-    if (selectedCols.includes(colName)) {
-      next = selectedCols.filter((c) => c !== colName);
-    } else if (selectedCols.length >= 2) {
-      next = [selectedCols[1], colName];
-    } else {
-      next = [...selectedCols, colName];
-    }
-    setSelectedCols(next);
-    if (next.length > 0) {
-      fetchChart(next, null, options);
-    }
+function axesText({ x_title: x, y_title: y }) {
+  return [x && `X: ${x}`, y && `Y: ${y}`].filter(Boolean).join(" · ");
+}
+
+function ChartTypes({ chart, onSelect }) {
+  return (
+    <div className="chart-types" role="group" aria-label="Change chart">
+      <span>Change chart:</span>
+      {chart.allowed_types.map((type) => (
+        <button
+          key={type}
+          type="button"
+          aria-pressed={type === chart.spec.type}
+          onClick={() => onSelect(type)}
+        >
+          {chartTypeName(type)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SavedViews({ views, onOpen, onSave, canSave }) {
+  return (
+    <div className="saved-views">
+      {views.map((item, index) => (
+        <Button key={index} variant="secondary" onClick={() => onOpen(item.view)}>
+          {item.title}
+        </Button>
+      ))}
+      <Button variant="secondary" disabled={!canSave} onClick={onSave}>
+        <Icon name="plus" />
+        Save this view
+      </Button>
+    </div>
+  );
+}
+
+function DashboardStep() {
+  const { analysis, updateAnalysis } = useActiveAnalysis();
+  const [view, setView] = useState(() => savedView(analysis));
+  const [panelOpen, setPanelOpen] = useState(false);
+  const { chart, error, loading } = useChart(analysis.id, view);
+  const slow = useSlowWait(loading);
+
+  const columns = useMemo(
+    () => analysis.columns.filter(({ type }) => type !== "free_text"),
+    [analysis.columns]
+  );
+  const hasDate = columns.some(
+    ({ name, type }) => type === "date" && view.columns.includes(name)
+  );
+  const views = analysis.views ?? [];
+
+  const show = (next) => {
+    setView(next);
+    updateAnalysis(analysis.id, { chart_options: next });
   };
 
-  const handleSaveView = () => {
-    if (!chartData?.spec) return;
-    setSavedViews((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}`,
-        label: chartData.spec.title || selectedCols.join(" vs "),
-        cols: selectedCols,
-        type: chartType,
-        options,
-      },
-    ]);
+  const toggleColumn = (name) => {
+    const selected = view.columns.includes(name)
+      ? view.columns.filter((column) => column !== name)
+      : [...view.columns, name].slice(-MAX_SELECTED);
+    show(newView(columns, selected));
   };
+
+  const attributes = (
+    <AttributeList columns={columns} selected={view.columns} onToggle={toggleColumn} />
+  );
 
   return (
-    <StepTemplate
-      title="Dashboard"
-      subtitle="Select 1 or 2 attributes to explore your data."
-    >
-      <div className="dashboard-toolbar">
-        <button
-          type="button"
-          className="btn btn-secondary drawer-toggle"
-          aria-expanded={drawerOpen}
-          onClick={() => setDrawerOpen((v) => !v)}
-        >
-          {drawerOpen ? "Hide attributes" : "Attributes"}
-        </button>
-
-        {savedViews.length > 0 ? (
-          <div className="view-tabs" role="tablist" aria-label="Saved chart views">
-            {savedViews.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                role="tab"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setSelectedCols(v.cols);
-                  setOptions(v.options);
-                  fetchChart(v.cols, v.type, v.options);
-                }}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+    <div className="dashboard">
+      <aside className="card attribute-panel">
+        <h2>Attributes</h2>
+        {attributes}
+      </aside>
+      <div className="stack">
+        <div className="attribute-toggle">
+          <Button variant="secondary" onClick={() => setPanelOpen(true)}>
+            <Icon name="sliders" />
+            Attributes
+          </Button>
+        </div>
+        <Drawer open={panelOpen} label="Attributes" side="left" onClose={() => setPanelOpen(false)}>
+          {attributes}
+        </Drawer>
+        <SavedViews
+          views={views}
+          canSave={Boolean(chart)}
+          onOpen={show}
+          onSave={() =>
+            updateAnalysis(analysis.id, { views: [...views, { title: chart.spec.title, view }] })
+          }
+        />
+        {view.columns.length === 0 ? <p>Choose one or two attributes.</p> : null}
+        <ErrorBanner error={error} />
+        {slow ? <Spinner label="Drawing your chart." /> : null}
+        {chart && view.columns.length > 0 ? (
+          <>
+            <ChartCard
+              spec={chart.spec}
+              axes={axesText(chart.spec)}
+              badge={
+                chart.spec.type === chart.recommended_type ? (
+                  <span className="chip chip-mint">
+                    Recommended: {chartFullName(chart.spec.type)}
+                  </span>
+                ) : null
+              }
+            />
+            <ChartTypes chart={chart} onSelect={(type) => show({ ...view, type })} />
+            <ChartOptions
+              spec={chart.spec}
+              options={{ ...chart.spec.options, ...view.options }}
+              hasDate={hasDate}
+              onChange={(changes) =>
+                show({ ...view, options: { ...view.options, ...changes } })
+              }
+            />
+          </>
         ) : null}
-
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={!chartData?.spec}
-          onClick={handleSaveView}
-        >
-          Save view tab
-        </button>
-      </div>
-
-      <div className="dashboard-layout">
-        <aside className={`attribute-drawer ${drawerOpen ? "attribute-drawer-open" : ""}`}>
-          <h2 className="section-heading">Attributes</h2>
-          <ul className="attribute-list">
-            {columns.map((col) => {
-              const active = selectedCols.includes(col.name);
-              return (
-                <li key={col.name}>
-                  <button
-                    type="button"
-                    className={`attribute-btn ${active ? "attribute-btn-active" : ""}`}
-                    aria-pressed={active}
-                    onClick={() => toggleColumn(col.name)}
-                  >
-                    <span>{col.name}</span>
-                    <span className="chip chip-mint">{col.type}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-
-        <div className="dashboard-main">
-          {error ? (
-            <div className="banner banner-error" role="alert">
-              {error}
-            </div>
-          ) : null}
-
-          {loading ? <p className="status-text">Building chart...</p> : null}
-
-          {chartData?.spec ? (
-            <>
-              <ChartCard
-                spec={chartData.spec}
-                isRecommended={chartType === chartData.recommended_type}
-              />
-              <ChartOptions
-                allowedTypes={chartData.allowed_types || []}
-                options={{ ...options, type: chartType }}
-                onTypeChange={(nextType) => fetchChart(selectedCols, nextType, options)}
-                onOptionsChange={(nextOpts) => {
-                  setOptions(nextOpts);
-                  fetchChart(selectedCols, chartType, nextOpts);
-                }}
-              />
-            </>
-          ) : (
-            <p className="muted-text">Select one or two columns to render a chart.</p>
-          )}
+        <div>
+          <ButtonLink to="/workspace/predict">Continue to prediction</ButtonLink>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <div className="step-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => navigate("/workspace/predict")}
-        >
-          Continue to prediction
-        </button>
-      </div>
+export function DashboardPage() {
+  return (
+    <StepTemplate title="Dashboard" manual="dashboard" needs="hasData">
+      <DashboardStep />
     </StepTemplate>
   );
 }

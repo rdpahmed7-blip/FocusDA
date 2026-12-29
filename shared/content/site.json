@@ -1,0 +1,624 @@
+{
+  "brand": {
+    "name": "FocusDA",
+    "tagline": "From Hindsight to Foresight.",
+    "copyright": "© 2026 FocusDA. All rights reserved.",
+    "example_label": "Example data",
+    "skip_link": "Skip to content"
+  },
+  "header": {
+    "links": [
+      { "label": "About Product", "to": "/about-product" },
+      { "label": "Features", "to": "/features" },
+      { "label": "How It Works", "to": "/how-it-works" },
+      { "label": "Pricing", "to": "/pricing" },
+      { "label": "Team", "to": "/team" },
+      { "label": "Manual", "to": "/manual" }
+    ],
+    "login": { "label": "Log in", "to": "/login" },
+    "signup": { "label": "Get started free", "to": "/signup" }
+  },
+  "footer": {
+    "columns": [
+      {
+        "title": "Product",
+        "links": [
+          { "label": "About", "to": "/about-product" },
+          { "label": "Features", "to": "/features" },
+          { "label": "How It Works", "to": "/how-it-works" },
+          { "label": "Pricing", "to": "/pricing" }
+        ]
+      },
+      {
+        "title": "Help",
+        "links": [
+          { "label": "User Manual", "to": "/manual" },
+          { "label": "FAQ", "to": "/faq" },
+          { "label": "Contact", "to": "/contact" }
+        ]
+      },
+      { "title": "Company", "links": [{ "label": "Founding Team", "to": "/team" }] },
+      {
+        "title": "Legal",
+        "links": [
+          { "label": "Privacy", "to": "/privacy" },
+          { "label": "Terms", "to": "/terms" }
+        ]
+      }
+    ]
+  },
+  "home": {
+    "path": "/",
+    "meta": {
+      "title": "Home",
+      "description": "Upload your data, see what happened and predict what’s next, without writing code."
+    },
+    "hero": {
+      "title": "From Hindsight to Foresight.",
+      "lead": "Your spreadsheet already knows. Just ask it.",
+      "text": "Upload your data, see what happened and predict what’s next, without writing code.",
+      "primary": { "label": "Get started free", "to": "/signup" },
+      "secondary": { "label": "See how it works", "to": "/how-it-works" },
+      "note": "Free plan available. CSV and Excel supported."
+    },
+    "facts": [
+      "No code needed",
+      "Up to 50,000 rows",
+      "Your uploaded file is never stored",
+      "Free to start"
+    ],
+    "what": {
+      "title": "What is FocusDA",
+      "lead": "A virtual data analyst in your browser.",
+      "text": "FocusDA turns a labeled spreadsheet into a descriptive dashboard and a trained prediction model. It cleans the data and chooses the model; you choose the questions."
+    },
+    "why": {
+      "title": "Why teams choose clarity over guesswork",
+      "cards": [
+        { "icon": "code", "title": "No code, no queue", "text": "Get answers yourself." },
+        { "icon": "clean", "title": "Clean data, clearly", "text": "Every change is reported." },
+        {
+          "icon": "sliders",
+          "title": "You stay in control",
+          "text": "Pick what to compare and predict."
+        },
+        {
+          "icon": "shield",
+          "title": "Trust, with proof",
+          "text": "Quality metrics for every model."
+        },
+        {
+          "icon": "compare",
+          "title": "Test before you act",
+          "text": "Compare what-if scenarios."
+        },
+        { "icon": "lock", "title": "Your file stays yours", "text": "Uploads are not stored." }
+      ]
+    },
+    "steps": {
+      "title": "Three steps to an answer.",
+      "items": [
+        { "icon": "upload", "title": "Upload your spreadsheet." },
+        { "icon": "chart", "title": "Explore what happened." },
+        { "icon": "trend", "title": "Predict what’s next." }
+      ]
+    },
+    "use_cases": {
+      "title": "Built for everyday decisions.",
+      "cards": [
+        { "icon": "chart", "title": "Sales", "text": "What drives revenue?" },
+        { "icon": "users", "title": "Customers", "text": "Who is likely to return?" },
+        { "icon": "package", "title": "Operations", "text": "Which orders may be delayed?" }
+      ],
+      "note": "Results depend on your data."
+    },
+    "plans": {
+      "title": "Start free. Grow when ready.",
+      "cards": [
+        { "name": "Free", "items": ["1 analysis per 24 hours"] },
+        {
+          "name": "Premium",
+          "price": "Rs. 2,999 per month",
+          "items": ["3 analyses per 24 hours", "Saved text reports"],
+          "premium": true
+        }
+      ],
+      "link": { "label": "Compare plans", "to": "/pricing" }
+    },
+    "call": {
+      "title": "Less guessing. More knowing.",
+      "text": "Start with the spreadsheet you already have.",
+      "button": { "label": "Get started free", "to": "/signup" }
+    }
+  },
+  "about": {
+    "path": "/about-product",
+    "meta": {
+      "title": "About Product",
+      "description": "Focused analysis of what happened and what is likely to happen."
+    },
+    "hero": {
+      "title": "Your data analyst, in the browser.",
+      "text": "Focused analysis of what happened and what is likely to happen."
+    },
+    "problem": {
+      "title": "The problem.",
+      "text": "Business users hold valuable data but lack coding and statistics skills, so questions wait for an analyst and spreadsheets stay under-used."
+    },
+    "answer": {
+      "title": "Our answer.",
+      "text": "One guided path from upload to charts and predictions, explained in plain language."
+    },
+    "vision": "Upload a spreadsheet. Pick what matters. Get answers.",
+    "principles": [
+      { "icon": "target", "title": "Simple", "text": "One clear action at a time." },
+      { "icon": "eye", "title": "Transparent", "text": "Every automatic change is shown." },
+      {
+        "icon": "shield",
+        "title": "Responsible",
+        "text": "Predictions are estimates, not guarantees."
+      },
+      { "icon": "lock", "title": "Private", "text": "Original files are not stored." }
+    ],
+    "call": {
+      "title": "See it with your own data.",
+      "button": { "label": "Get started free", "to": "/signup" }
+    }
+  },
+  "features": {
+    "path": "/features",
+    "meta": {
+      "title": "Features",
+      "description": "Everything between your spreadsheet and your decision."
+    },
+    "hero": { "title": "Everything between your spreadsheet and your decision." },
+    "tabs_label": "Feature sections",
+    "sections": [
+      {
+        "id": "prepare",
+        "title": "Prepare",
+        "visual": "cleaning",
+        "text": [
+          "CSV and Excel up to 10 MB and 50,000 rows (at least 50 usable rows).",
+          "Automatic column detection, removal of duplicates, filling of missing values and outlier checks, with a cleaning report."
+        ]
+      },
+      {
+        "id": "explore",
+        "title": "Explore",
+        "visual": "chart",
+        "text": [
+          "Pick attributes and get a recommended chart.",
+          "Change chart type, view trends by day, month or year, and export as image or PDF."
+        ]
+      },
+      {
+        "id": "predict",
+        "title": "Predict",
+        "visual": "prediction",
+        "text": [
+          "Automatic choice of regression or classification. Single, batch and what-if predictions.",
+          "Date columns are used on the dashboard only."
+        ]
+      }
+    ],
+    "evaluate": {
+      "id": "evaluate",
+      "title": "Evaluate",
+      "text": "Accuracy, precision, recall and confusion matrix for classification; R-squared and RMSE for regression.",
+      "groups": [
+        {
+          "title": "Classification",
+          "metrics": ["Accuracy", "Precision", "Recall", "Confusion matrix"]
+        },
+        { "title": "Regression", "metrics": ["R-squared", "RMSE"] }
+      ]
+    },
+    "call": { "button": { "label": "Try it free", "to": "/signup" } }
+  },
+  "how": {
+    "path": "/how-it-works",
+    "meta": {
+      "title": "How It Works",
+      "description": "From file to forecast in guided steps. No training needed."
+    },
+    "hero": { "title": "From file to forecast in guided steps.", "text": "No training needed." },
+    "steps_title": "The steps",
+    "steps": [
+      { "title": "Create an account and verify your email.", "visual": "account" },
+      { "title": "Upload a CSV or Excel file.", "visual": "upload" },
+      { "title": "Review the cleaning report.", "visual": "cleaning" },
+      { "title": "Build your dashboard.", "visual": "chart" },
+      { "title": "Choose what to predict and which inputs to use.", "visual": "setup" },
+      { "title": "Check the model’s quality.", "visual": "quality" },
+      { "title": "Predict and export charts.", "visual": "prediction" }
+    ],
+    "tips": {
+      "title": "Prepare your file",
+      "items": [
+        "One header row",
+        "One record per row",
+        "Include the column you want to predict",
+        "Avoid free-text columns"
+      ]
+    },
+    "life": [
+      {
+        "title": "Free",
+        "text": "Processed data and model are deleted after 3 hours."
+      },
+      { "title": "Premium", "text": "Kept for 24 hours; text reports are saved." }
+    ],
+    "call": {
+      "title": "Ready?",
+      "button": { "label": "Create your account", "to": "/signup" }
+    }
+  },
+  "pricing": {
+    "path": "/pricing",
+    "meta": {
+      "title": "Pricing",
+      "description": "Simple pricing. No surprises. Start free, or choose Premium for Rs. 2,999 per month."
+    },
+    "hero": { "title": "Simple pricing. No surprises." },
+    "cards": [
+      {
+        "name": "Free",
+        "price": "Rs. 0",
+        "items": [
+          "1 analysis per 24 hours",
+          "Data and model deleted after 3 hours",
+          "No saved results"
+        ],
+        "button": { "label": "Get started free", "to": "/signup" }
+      },
+      {
+        "name": "Premium",
+        "price": "Rs. 2,999",
+        "period": "per month",
+        "badge": "For regular use",
+        "items": [
+          "Up to 3 analyses per 24 hours",
+          "Model kept 24 hours",
+          "Saved text reports and history"
+        ],
+        "button": { "label": "Start free, then upgrade", "to": "/signup" },
+        "premium": true
+      }
+    ],
+    "comparison": {
+      "title": "Compare plans",
+      "columns": ["Free", "Premium"],
+      "rows": [
+        { "label": "Analyses per 24 hours", "values": ["1", "3"] },
+        { "label": "Data kept", "values": ["3 h", "24 h"] },
+        { "label": "History", "values": ["No", "Yes"] },
+        { "label": "File limit", "values": ["10 MB, 50,000 rows", "10 MB, 50,000 rows"] }
+      ]
+    },
+    "upgrade": {
+      "title": "How to upgrade",
+      "items": [
+        { "title": "Sign in and open Plan." },
+        { "title": "Pay by bank transfer or digital wallet." },
+        { "title": "Submit amount, transaction ID and name." },
+        { "title": "We review within 24 hours and email you on approval." }
+      ]
+    },
+    "faq": {
+      "title": "Questions about Premium",
+      "items": [
+        {
+          "question": "Does Premium renew automatically?",
+          "answer": "No, each month is paid manually."
+        },
+        {
+          "question": "What happens when it ends?",
+          "answer": "You return to Free; saved reports stay readable."
+        }
+      ],
+      "link": { "label": "Browse the FAQ", "to": "/faq" }
+    }
+  },
+  "team": {
+    "path": "/team",
+    "meta": {
+      "title": "Founding Team",
+      "description": "Five BS Data Science students with one goal: answers without code."
+    },
+    "hero": {
+      "title": "The people behind FocusDA.",
+      "text": "Five BS Data Science students with one goal: answers without code."
+    },
+    "members": [
+      {
+        "name": "Basit Ali",
+        "initials": "BA",
+        "role": "UI/UX Designer & QA Lead",
+        "text": "Designs screens and leads quality checks.",
+        "photo": null
+      },
+      {
+        "name": "Ahmad Bilal",
+        "initials": "AB",
+        "role": "Lead Developer",
+        "text": "Leads development and hosting.",
+        "photo": null
+      },
+      {
+        "name": "M. Abdullah Mirza",
+        "initials": "AM",
+        "role": "ML Engineer",
+        "text": "Builds and tests the machine learning code.",
+        "photo": null
+      },
+      {
+        "name": "Ghulam Farid",
+        "initials": "GF",
+        "role": "Product Manager",
+        "text": "Shapes product, requirements and design.",
+        "photo": null
+      },
+      {
+        "name": "M. Zohaib",
+        "initials": "MZ",
+        "role": "Requirements & Deployment Engineer",
+        "text": "Requirements, deployment and testing.",
+        "photo": null
+      }
+    ],
+    "call": {
+      "title": "Have a question for us?",
+      "button": { "label": "Contact the team", "to": "/contact" }
+    }
+  },
+  "manual": {
+    "path": "/manual",
+    "meta": {
+      "title": "User Manual",
+      "description": "From upload to answer, step by step."
+    },
+    "title": "User Manual",
+    "text": "From upload to answer, step by step.",
+    "search": "Search the manual",
+    "menu_label": "Sections",
+    "on_page": "On this page",
+    "previous": "Previous",
+    "next": "Next",
+    "no_results": "No headings match your search."
+  },
+  "faq": {
+    "path": "/faq",
+    "meta": {
+      "title": "FAQ",
+      "description": "Answers about files, accounts, predictions and payments."
+    },
+    "hero": { "title": "Questions, answered." },
+    "menu_label": "Categories",
+    "categories": [
+      {
+        "id": "product",
+        "title": "Product",
+        "items": [
+          { "question": "Do I need to code?", "answer": "No." },
+          {
+            "question": "Which files work?",
+            "answer": "CSV and Excel, up to 10 MB and 50,000 rows."
+          },
+          {
+            "question": "Can it forecast by date?",
+            "answer": "No. Dates are used for dashboard trends only."
+          },
+          { "question": "Can I choose the algorithm?", "answer": "No, FocusDA selects it." }
+        ]
+      },
+      {
+        "id": "data-and-accounts",
+        "title": "Data and accounts",
+        "items": [
+          {
+            "question": "Is my file stored?",
+            "answer": "No. Processed data is held temporarily and deleted after 3 hours (Free) or 24 hours (Premium)."
+          },
+          { "question": "Are predictions guaranteed?", "answer": "No, they are estimates." },
+          { "question": "Is my phone number verified?", "answer": "No." }
+        ]
+      },
+      {
+        "id": "payments",
+        "title": "Payments",
+        "items": [
+          { "question": "How long does approval take?", "answer": "Within 24 hours." },
+          { "question": "Which methods work?", "answer": "Bank transfer or a digital wallet." }
+        ]
+      }
+    ]
+  },
+  "contact": {
+    "path": "/contact",
+    "meta": {
+      "title": "Contact",
+      "description": "Questions about your account, a payment or the product."
+    },
+    "hero": {
+      "title": "Talk to us.",
+      "text": "Questions about your account, a payment or the product."
+    },
+    "card": {
+      "title": "Email the FocusDA team.",
+      "button": "Send email",
+      "text": "Include your account email. For payments, include the transaction ID. Never send your password."
+    },
+    "links": [
+      { "icon": "book", "title": "Read the User Manual", "to": "/manual" },
+      { "icon": "help", "title": "Browse the FAQ", "to": "/faq" }
+    ]
+  },
+  "privacy": {
+    "path": "/privacy",
+    "meta": {
+      "title": "Privacy Policy",
+      "description": "What data FocusDA collects and how long it is kept."
+    },
+    "title": "Privacy Policy",
+    "sections": [
+      {
+        "id": "what-we-collect",
+        "title": "What we collect",
+        "text": "Name, email, password (stored only as a hash), phone number, organization, job role, payment details you submit, and usage counts."
+      },
+      {
+        "id": "your-files",
+        "title": "Your files",
+        "text": "Uploaded files are not stored. Processed data and models are deleted after 3 hours (Free) or 24 hours (Premium). Premium text outputs are saved.",
+        "highlight": true
+      },
+      {
+        "id": "use-and-sharing",
+        "title": "Use and sharing",
+        "text": "We use data to run your account, provide analyses, verify payments and send essential emails. We do not sell personal data. Hosting and database providers (Render, Supabase) process it for us."
+      },
+      {
+        "id": "your-choices",
+        "title": "Your choices",
+        "text": "Edit your profile after signing in. Contact us to request account deletion."
+      }
+    ]
+  },
+  "terms": {
+    "path": "/terms",
+    "meta": {
+      "title": "Terms of Use",
+      "description": "The rules for using FocusDA."
+    },
+    "title": "Terms of Use",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Account",
+        "text": "Give accurate details and keep your password private. One account per email."
+      },
+      {
+        "id": "acceptable-use",
+        "title": "Acceptable use",
+        "text": "Upload only data you have the right to use. Do not attempt to break, overload or misuse the service."
+      },
+      {
+        "id": "predictions",
+        "title": "Predictions",
+        "text": "Results are estimates. You are responsible for decisions made with them."
+      },
+      {
+        "id": "plans",
+        "title": "Plans",
+        "text": "Limits are shown on Pricing. Premium is Rs. 2,999 per month, activated after payment is verified."
+      },
+      {
+        "id": "suspension",
+        "title": "Suspension",
+        "text": "Accounts that break these terms may be suspended. The service may change or be unavailable at times."
+      }
+    ]
+  },
+  "legal": { "updated": "Last updated:", "contents": "Contents" },
+  "signup": {
+    "path": "/signup",
+    "meta": {
+      "title": "Sign up",
+      "description": "Create your free FocusDA account. No code. No analyst queue."
+    },
+    "brand": {
+      "title": "From Hindsight to Foresight.",
+      "lines": ["No code.", "No analyst queue.", "Just your spreadsheet."]
+    },
+    "title": "Create your account",
+    "fields": {
+      "name": "Full name",
+      "email": "Email",
+      "phone": "Phone number",
+      "organization": "Organization",
+      "job_role": "Job role",
+      "password": "Password"
+    },
+    "password_help": "At least 8 characters.",
+    "phone_help": "The phone number is stored for contact only and is not verified.",
+    "button": "Create account",
+    "errors": {
+      "name": "Enter your full name.",
+      "email": "Enter a valid email address.",
+      "phone": "Enter your phone number.",
+      "organization": "Enter your organization.",
+      "job_role": "Enter your job role.",
+      "password": "Use at least 8 characters.",
+      "email_taken": "This email already has an account."
+    },
+    "email_taken_link": "Log in instead."
+  },
+  "verify": {
+    "path": "/verify-email",
+    "meta": { "title": "Verify your email", "description": "Confirm your email address." },
+    "sent": {
+      "title": "Check your inbox.",
+      "text": "We sent a verification link to {email}.",
+      "resend": "Resend link",
+      "resend_wait": "Resend link in {seconds} s",
+      "change": "Use a different email"
+    },
+    "verified": {
+      "title": "Email verified.",
+      "text": "Your account is ready.",
+      "button": "Log in"
+    },
+    "expired": { "title": "This link has expired.", "button": "Send a new link" }
+  },
+  "login": {
+    "path": "/login",
+    "meta": { "title": "Log in", "description": "Log in to your FocusDA workspace." },
+    "title": "Welcome back.",
+    "button": "Log in",
+    "forgot": "Forgot password?",
+    "new_user": "New to FocusDA?",
+    "create": "Create a free account",
+    "unverified": "Verify your email to continue.",
+    "resend": "Resend link",
+    "waking": "Waking up the server. This can take up to a minute."
+  },
+  "forgot": {
+    "path": "/forgot-password",
+    "meta": { "title": "Reset your password", "description": "Get a password reset link." },
+    "title": "Reset your password.",
+    "button": "Send reset link",
+    "back": "Back to log in",
+    "sent": "If an account exists for this email, a reset link is on its way."
+  },
+  "reset": {
+    "path": "/reset-password",
+    "meta": { "title": "Choose a new password", "description": "Choose a new password." },
+    "title": "Choose a new password.",
+    "new_password": "New password",
+    "confirm_password": "Confirm password",
+    "button": "Save password",
+    "mismatch": "Passwords do not match.",
+    "success": { "title": "Password updated.", "button": "Log in" },
+    "expired": { "title": "This link has expired.", "button": "Request a new link" }
+  },
+  "not_found": {
+    "path": "/404",
+    "meta": { "title": "Page not found", "description": "We could not find this page." },
+    "title": "This page is out of focus.",
+    "text": "We could not find it.",
+    "button": { "label": "Go home", "to": "/" }
+  },
+  "suspended": {
+    "path": "/suspended",
+    "meta": { "title": "Account suspended", "description": "Your account is suspended." },
+    "title": "Your account is suspended.",
+    "text": "Please contact the FocusDA team.",
+    "button": { "label": "Contact", "to": "/contact" }
+  },
+  "states": {
+    "loading": "Loading FocusDA…",
+    "error": "Something went wrong. Check your connection and try again.",
+    "retry": "Try again"
+  }
+}

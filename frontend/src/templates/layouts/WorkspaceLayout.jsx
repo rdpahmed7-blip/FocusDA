@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration } from "react-router-dom";
+import { USER_LINKS } from "../../app/navigation.js";
+import { SkipLink } from "../../components/layout/SkipLink.jsx";
+import { TopBar } from "../../components/layout/TopBar.jsx";
 import { TokenBar } from "../../components/tokens/TokenBar.jsx";
 import { AnalysisSelector } from "../../components/workspace/AnalysisSelector.jsx";
 import { RetentionBar } from "../../components/workspace/RetentionBar.jsx";
@@ -7,51 +9,21 @@ import { StepBar } from "../../components/workspace/StepBar.jsx";
 import { ActiveAnalysisProvider } from "../../state/activeAnalysis.jsx";
 
 export function WorkspaceLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   return (
     <ActiveAnalysisProvider>
       <div className="layout-shell">
-        <header className="topbar">
-          <Link className="topbar-brand" to="/workspace">
-            FocusDA
-          </Link>
-
-          <TokenBar />
-
-          <button
-            type="button"
-            className="btn btn-secondary mobile-menu-btn"
-            aria-expanded={menuOpen}
-            aria-label="Toggle workspace menu"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            Menu
-          </button>
-
-          <nav
-            className={`topbar-nav ${menuOpen ? "topbar-nav-open" : ""}`}
-            aria-label="Workspace navigation"
-          >
-            <Link to="/workspace" onClick={() => setMenuOpen(false)}>
-              Workspace
-            </Link>
-            <Link to="/plan" onClick={() => setMenuOpen(false)}>
-              Plan
-            </Link>
-          </nav>
-        </header>
-
-        <div className="workspace-subbar">
-          <StepBar />
+        <SkipLink />
+        <TopBar home="/workspace" links={USER_LINKS} profileLink="/profile" />
+        <StepBar />
+        <RetentionBar />
+        <div className="workspace-tools">
           <AnalysisSelector />
+          <TokenBar />
         </div>
-
-        <main className="main-container">
+        <main id="content" className="app-content">
           <Outlet />
         </main>
-
-        <RetentionBar />
+        <ScrollRestoration />
       </div>
     </ActiveAnalysisProvider>
   );

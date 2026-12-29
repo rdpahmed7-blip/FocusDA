@@ -1,123 +1,74 @@
 import chartConfig from "../../../../shared/config/chart_types.json";
+import tokens from "../../../../shared/design/tokens.json";
+import { SelectField } from "../ui/Field.jsx";
+import { isStacked } from "./chartFigure.js";
+import { capital } from "./chartText.js";
 
-export function ChartOptions({ allowedTypes = [], options = {}, onTypeChange, onOptionsChange }) {
-  const optsCfg = chartConfig.options;
-  const activeType = options.type || allowedTypes[0] || "bar";
+const { options: choices, grouping } = chartConfig;
+const COLOR_NAMES = ["Teal", "Navy", "Gold", "Mint", "Blue", "Copper"];
+const SORT_NAMES = { desc: "Highest first", asc: "Lowest first" };
+const LABELLED = new Set(["bar", "column", "waterfall", "donut", "histogram", "line", "area"]);
+const SORTED = new Set(["bar", "column", "waterfall", "donut"]);
 
-  const update = (key, value) => {
-    onOptionsChange({ ...options, [key]: value });
+function toOptions(values, names = {}) {
+  return values.map((value) => ({ value, label: names[value] ?? capital(String(value)) }));
+}
+
+/** The options that make a difference for the chart on screen. */
+function controlsFor(spec, hasDate) {
+  const { type } = spec;
+  return {
+    selects: [
+      hasDate && ["granularity", "Group dates by", toOptions(grouping.date_granularities)],
+      SORTED.has(type) && !hasDate && ["sort", "Sort", toOptions(choices.sorts, SORT_NAMES)],
+      ["format", "Number format", toOptions(choices.formats, { currency: "Currency (Rs.)" })],
+      ["decimals", "Decimals", toOptions(choices.decimals)],
+      (isStacked(type) || spec.traces[0].trendline) && [
+        "legend_position",
+        "Legend",
+        toOptions(choices.legend_positions),
+      ],
+      ["palette", "Palette", toOptions(tokens.chartColors.map((_, index) => index), COLOR_NAMES)],
+    ].filter(Boolean),
+    toggles: [
+      (LABELLED.has(type) || isStacked(type)) && ["labels", "Show labels"],
+      ["stacked_bar", "stacked_column"].includes(type) && ["totals", "Show totals"],
+      type === "scatter" && ["trendline", "Show trend line"],
+    ].filter(Boolean),
   };
+}
 
+/** `options` holds the newest choices, which the chart shows once the server has answered. */
+export function ChartOptions({ spec, options: chosen, hasDate, onChange }) {
+  const { selects, toggles } = controlsFor(spec, hasDate);
   return (
-    <div className="chart-options" role="region" aria-label="Chart options">
-      <div className="chart-options-row">
-        <div className="field-group">
-          <label htmlFor="chart-type-select" className="field-label">
-            Chart type
-          </label>
-          <select
-            id="chart-type-select"
-            className="field-input"
-            value={activeType}
-            onChange={(e) => onTypeChange(e.target.value)}
-          >
-            {allowedTypes.map((t) => (
-              <option key={t} value={t}>
-                {t.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="chart-format-select" className="field-label">
-            Number format
-          </label>
-          <select
-            id="chart-format-select"
-            className="field-input"
-            value={options.format || "number"}
-            onChange={(e) => update("format", e.target.value)}
-          >
-            {optsCfg.formats.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="chart-decimals-select" className="field-label">
-            Decimals
-          </label>
-          <select
-            id="chart-decimals-select"
-            className="field-input"
-            value={options.decimals ?? 2}
-            onChange={(e) => update("decimals", Number(e.target.value))}
-          >
-            {optsCfg.decimals.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="chart-sort-select" className="field-label">
-            Sort
-          </label>
-          <select
-            id="chart-sort-select"
-            className="field-input"
-            value={options.sort || "none"}
-            onChange={(e) => update("sort", e.target.value)}
-          >
-            <option value="none">Default</option>
-            <option value="desc">Highest first</option>
-            <option value="asc">Lowest first</option>
-          </select>
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="chart-legend-select" className="field-label">
-            Legend
-          </label>
-          <select
-            id="chart-legend-select"
-            className="field-input"
-            value={options.legend_position || "top"}
-            onChange={(e) => update("legend_position", e.target.value)}
-          >
-            {optsCfg.legend_positions.map((pos) => (
-              <option key={pos} value={pos}>
-                {pos}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="chart-options-toggles">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={Boolean(options.labels)}
-            onChange={(e) => update("labels", e.target.checked)}
+    <details className="card">
+      <summary>Chart options</summary>
+      <div className="form-grid">
+        {selects.map(([name, label, options]) => (
+          <SelectField
+            key={name}
+            label={label}
+            options={options}
+            value={chosen[name] ?? 0}
+            onChange={({ target }) =>
+              onChange({ [name]: isNaN(target.value) ? target.value : Number(target.value) })
+            }
           />
-          <span>Show data labels</span>
-        </label>
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={Boolean(options.totals)}
-            onChange={(e) => update("totals", e.target.checked)}
-          />
-          <span>Show totals</span>
-        </label>
+        ))}
       </div>
-    </div>
+      <div className="check-row">
+        {toggles.map(([name, label]) => (
+          <label key={name} className="check-field">
+            <input
+              type="checkbox"
+              checked={Boolean(chosen[name])}
+              onChange={({ target }) => onChange({ [name]: target.checked })}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }

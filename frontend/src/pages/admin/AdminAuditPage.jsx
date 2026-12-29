@@ -1,49 +1,39 @@
-import { useEffect, useState } from "react";
-import { apiRequest } from "../../api/client.js";
-import { useAuth } from "../../state/auth.jsx";
-import { ListTemplate } from "../../templates/page/ListTemplate.jsx";
+import { DataTable } from "../../components/ui/DataTable.jsx";
+import { useLoad } from "../../hooks/useApi.js";
+import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { formatDate, formatRecentDate } from "../../utils/format.js";
+
+const readable = (text) => (text.charAt(0).toUpperCase() + text.slice(1)).replaceAll("_", " ");
+
+function detailText(details) {
+  return Object.entries(details)
+    .map(([name, value]) => {
+      const text = name === "premium_until" ? formatDate(value) : String(value);
+      return `${readable(name)}: ${text}`;
+    })
+    .join("; ");
+}
+
+const COLUMNS = [
+  { key: "created_at", label: "Time", render: (row) => formatRecentDate(row.created_at) },
+  { key: "action", label: "Action", render: (row) => readable(row.action) },
+  { key: "target_user", label: "User ID" },
+  { key: "details", label: "Details", render: (row) => detailText(row.details ?? {}) },
+];
 
 export function AdminAuditPage() {
-  const { session } = useAuth();
-  const [rows, setRows] = useState([]);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!session?.access_token) return;
-    apiRequest("/api/v1/admin/audit-log", { accessToken: session.access_token })
-      .then((data) => setRows(Array.isArray(data) ? data : []))
-      .catch((err) => setError(err.message));
-  }, [session?.access_token]);
-
+  const source = useLoad("/admin/audit-log");
   return (
-    <ListTemplate title="Audit log" subtitle="Every administrative action recorded.">
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      <div className="table-scroll">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Action</th>
-              <th>Target user</th>
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{new Date(row.created_at).toLocaleString()}</td>
-                <td>{row.action}</td>
-                <td>{row.target_user || "—"}</td>
-                <td>{JSON.stringify(row.details || {})}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </ListTemplate>
+    <LoadedPage title="Audit log" source={source}>
+      {(rows) => (
+        <DataTable
+          caption="Audit log"
+          columns={COLUMNS}
+          rows={rows}
+          rowKey={({ id }) => id}
+          empty="No admin actions yet."
+        />
+      )}
+    </LoadedPage>
   );
 }

@@ -1,134 +1,80 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { apiRequest } from "../../api/client.js";
+import { Button, ButtonLink } from "../../components/ui/Button.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Field } from "../../components/ui/Field.jsx";
+import { Toast } from "../../components/ui/Toast.jsx";
+import { site } from "../../content/site.js";
+import { useAction } from "../../hooks/useAction.js";
+import { useApi } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
-import { FormTemplate } from "../../templates/page/FormTemplate.jsx";
+import { AppPage } from "../../templates/page/AppPage.jsx";
+import { accountFieldError } from "../../utils/validation.js";
+
+const FIELDS = [
+  { name: "name", autoComplete: "name" },
+  { name: "phone", type: "tel", autoComplete: "tel" },
+  { name: "organization", autoComplete: "organization" },
+  { name: "job_role", autoComplete: "organization-title" },
+];
 
 export function ProfilePage() {
-  const { session, me, refreshMe, signOut } = useAuth();
-  const profile = me?.profile || {};
+  const { session, me, refreshMe } = useAuth();
+  const request = useApi();
+  const { running, error, run } = useAction();
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(FIELDS.map(({ name }) => [name, me.profile[name] ?? ""]))
+  );
+  const [errors, setErrors] = useState({});
+  const [toast, setToast] = useState("");
 
-  const [name, setName] = useState(profile.name || "");
-  const [phone, setPhone] = useState(profile.phone || "");
-  const [organization, setOrganization] = useState(profile.organization || "");
-  const [jobRole, setJobRole] = useState(profile.job_role || "");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState(null);
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaved(false);
-    setError(null);
-    try {
-      await apiRequest("/api/v1/me", {
-        method: "PATCH",
-        accessToken: session?.access_token,
-        body: {
-          name: name.trim(),
-          phone: phone.trim(),
-          organization: organization.trim(),
-          job_role: jobRole.trim(),
-        },
-      });
-      if (session) await refreshMe(session);
-      setSaved(true);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const found = Object.fromEntries(
+      FIELDS.map(({ name }) => [name, accountFieldError(name, values[name])])
+    );
+    setErrors(found);
+    if (Object.values(found).some(Boolean)) return;
+    run(async () => {
+      const body = Object.fromEntries(FIELDS.map(({ name }) => [name, values[name].trim()]));
+      await request("/me", { method: "PATCH", body });
+      await refreshMe(session);
+      setToast("Profile saved.");
+    });
   };
 
   return (
-    <FormTemplate title="Profile" subtitle="Manage your account details.">
-      {saved ? (
-        <div className="banner banner-success" role="status">
-          Profile updated.
-        </div>
-      ) : null}
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSave} className="form-card">
-        <div className="field-group">
-          <label htmlFor="prof-email" className="field-label">
-            Email (read-only)
-          </label>
-          <input
-            id="prof-email"
-            type="email"
-            className="field-input"
-            disabled
-            value={profile.email || session?.user?.email || ""}
+    <AppPage title="Profile" narrow>
+      <form className="card" onSubmit={handleSubmit} noValidate>
+        <ErrorBanner error={error} />
+        <Field label={site.signup.fields.email} type="email" value={me.profile.email} readOnly disabled />
+        {FIELDS.map(({ name, ...field }) => (
+          <Field
+            key={name}
+            {...field}
+            label={site.signup.fields[name]}
+            value={values[name]}
+            error={errors[name]}
+            onBlur={() =>
+              setErrors((current) => ({
+                ...current,
+                [name]: accountFieldError(name, values[name]),
+              }))
+            }
+            onChange={(event) =>
+              setValues((current) => ({ ...current, [name]: event.target.value }))
+            }
           />
-        </div>
-        <div className="field-group">
-          <label htmlFor="prof-name" className="field-label">
-            Name
-          </label>
-          <input
-            id="prof-name"
-            type="text"
-            className="field-input"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        <div className="field-group">
-          <label htmlFor="prof-phone" className="field-label">
-            Phone
-          </label>
-          <input
-            id="prof-phone"
-            type="tel"
-            className="field-input"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </div>
-        <div className="field-group">
-          <label htmlFor="prof-org" className="field-label">
-            Organization
-          </label>
-          <input
-            id="prof-org"
-            type="text"
-            className="field-input"
-            value={organization}
-            onChange={(e) => setOrganization(e.target.value)}
-          />
-        </div>
-        <div className="field-group">
-          <label htmlFor="prof-role" className="field-label">
-            Job role
-          </label>
-          <input
-            id="prof-role"
-            type="text"
-            className="field-input"
-            value={jobRole}
-            onChange={(e) => setJobRole(e.target.value)}
-          />
-        </div>
-
-        <div className="step-actions">
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Saving..." : "Save changes"}
-          </button>
-          <Link className="btn btn-secondary" to="/account/change-password">
+        ))}
+        <div className="button-row">
+          <Button type="submit" loading={running}>
+            Save changes
+          </Button>
+          <ButtonLink to="/account/change-password" variant="secondary">
             Change password
-          </Link>
-          <button type="button" className="btn btn-secondary" onClick={signOut}>
-            Log out
-          </button>
+          </ButtonLink>
         </div>
       </form>
-    </FormTemplate>
+      <Toast message={toast} setMessage={setToast} />
+    </AppPage>
   );
 }

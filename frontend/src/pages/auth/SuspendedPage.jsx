@@ -1,0 +1,28 @@
+import { useEffect } from "react";
+import { ButtonLink } from "../../components/ui/Button.jsx";
+import { DrawnIcon } from "../../components/ui/DrawnIcon.jsx";
+import { site } from "../../content/site.js";
+import { usePageMeta } from "../../hooks/usePageMeta.js";
+import { useAuth } from "../../state/auth.jsx";
+import { FormCard } from "../../templates/sections/FormCard.jsx";
+
+const copy = site.suspended;
+
+export function SuspendedPage() {
+  usePageMeta(copy.meta.title, copy.meta.description);
+  const { me, signOut } = useAuth();
+  const suspended = me?.profile.status === "suspended";
+
+  useEffect(() => {
+    if (suspended) signOut();
+  }, [suspended, signOut]);
+
+  return (
+    <FormCard title={copy.title} icon={<DrawnIcon name="alert" tone="gold" />}>
+      <p>{copy.text}</p>
+      <ButtonLink to={copy.button.to} block>
+        {copy.button.label}
+      </ButtonLink>
+    </FormCard>
+  );
+}
