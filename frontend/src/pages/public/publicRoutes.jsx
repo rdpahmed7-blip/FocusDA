@@ -32,10 +32,11 @@ const PAGES = [
 
 export const publicRoutes = [
   ...PAGES.map((page) => ({ path: page.content.path, element: <PublicPage {...page} /> })),
-  {
-    path: site.manual.path,
-    lazy: async () => ({ Component: (await import("./ManualPage.jsx")).ManualPage }),
-  },
   { path: site.not_found.path, element: <NotFoundPage /> },
   { path: "*", element: <NotFoundPage /> },
 ];
+
+export const manualRoute = {
+  path: site.manual.path,
+  lazy: async () => ({ Component: (await import("./ManualPage.jsx")).ManualPage }),
+};

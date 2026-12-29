@@ -1,6 +1,7 @@
 import { createBrowserRouter, redirect } from "react-router-dom";
 import { site } from "../content/site.js";
-import { publicRoutes } from "../pages/public/publicRoutes.jsx";
+import { manualRoute, publicRoutes } from "../pages/public/publicRoutes.jsx";
+import { ManualLayout } from "../templates/layouts/ManualLayout.jsx";
 import { PublicLayout } from "../templates/layouts/PublicLayout.jsx";
 import { LoadError } from "./LoadError.jsx";
 
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
       { path: "/check-email", loader: () => redirect(site.verify.path) },
       { path: "/admin", loader: () => redirect("/admin/payments") },
       group("AppShell", [authPages, passwordPages, userPages, adminPages]),
+      { element: <ManualLayout />, children: [manualRoute] },
       { element: <PublicLayout />, children: publicRoutes },
     ],
   },

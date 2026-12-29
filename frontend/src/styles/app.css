@@ -293,6 +293,12 @@ meter::-moz-meter-bar {
   margin-bottom: var(--space-6);
 }
 
+/* The frame of the signed-in app already gives the manual its margins. */
+.app-content > .band,
+.app-content > .band > .section-inner {
+  padding: 0;
+}
+
 .manual-link {
   display: inline-flex;
   align-items: center;

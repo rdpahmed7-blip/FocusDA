@@ -4,6 +4,7 @@ export { RequireAdmin, RequireAuth, RequireVerified } from "./guards.jsx";
 export { AccountLayout } from "../templates/layouts/AccountLayout.jsx";
 export { AdminLayout } from "../templates/layouts/AdminLayout.jsx";
 export { AuthLayout } from "../templates/layouts/AuthLayout.jsx";
+export { SignedInManualLayout } from "../templates/layouts/SignedInManualLayout.jsx";
 export { WorkspaceLayout } from "../templates/layouts/WorkspaceLayout.jsx";
 export { ChangePasswordPage } from "../pages/account/ChangePasswordPage.jsx";
 export { HistoryPage } from "../pages/account/HistoryPage.jsx";
