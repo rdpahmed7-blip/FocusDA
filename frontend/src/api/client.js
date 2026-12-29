@@ -1,10 +1,24 @@
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+import { site } from "../content/site.js";
+
+const API_PREFIX = "/api/v1";
+
+// Accept the backend address with or without the API prefix.
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "")
+  .replace(/\/+$/, "")
+  .replace(new RegExp(`${API_PREFIX}$`), "");
+
+async function send(path, options) {
+  try {
+    return await fetch(`${apiBaseUrl}${API_PREFIX}${path}`, options);
+  } catch {
+    const error = new Error(site.states.error);
+    error.code = "NETWORK_ERROR";
+    throw error;
+  }
+}
 
 export function makeIdempotencyKey(prefix = "req") {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${crypto.randomUUID()}`;
 }
 
 export async function apiRequest(
@@ -16,7 +30,7 @@ export async function apiRequest(
     requestHeaders.Authorization = `Bearer ${accessToken}`;
   }
 
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const isFormData = body instanceof FormData;
   let serializedBody;
   if (body !== undefined) {
     if (isFormData) {
@@ -27,7 +41,7 @@ export async function apiRequest(
     }
   }
 
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await send(path, {
     method,
     headers: requestHeaders,
     body: serializedBody,
@@ -35,7 +49,7 @@ export async function apiRequest(
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    const error = new Error(data?.message || "Request failed.");
+    const error = new Error(data?.message || site.states.error);
     error.status = response.status;
     error.code = data?.code || "REQUEST_FAILED";
     error.fix = data?.fix || "";

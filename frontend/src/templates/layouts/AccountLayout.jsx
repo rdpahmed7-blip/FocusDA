@@ -1,22 +1,17 @@
-import { Link, Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration } from "react-router-dom";
+import { USER_LINKS } from "../../app/navigation.js";
+import { SkipLink } from "../../components/layout/SkipLink.jsx";
+import { TopBar } from "../../components/layout/TopBar.jsx";
 
 export function AccountLayout() {
   return (
     <div className="layout-shell">
-      <header className="topbar">
-        <Link className="topbar-brand" to="/workspace">
-          FocusDA
-        </Link>
-        <nav className="topbar-nav" aria-label="Account navigation">
-          <Link to="/workspace">Workspace</Link>
-          <Link to="/history">History</Link>
-          <Link to="/plan">Plan</Link>
-          <Link to="/profile">Profile</Link>
-        </nav>
-      </header>
-      <main className="main-container">
+      <SkipLink />
+      <TopBar home="/workspace" links={USER_LINKS} profileLink="/profile" />
+      <main id="content" className="app-content">
         <Outlet />
       </main>
+      <ScrollRestoration />
     </div>
   );
 }

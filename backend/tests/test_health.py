@@ -67,3 +67,17 @@ def test_unexpected_error_hides_internal_details() -> None:
     assert set(body.keys()) == {"code", "message", "fix"}
     assert body["code"] == "INTERNAL_ERROR"
     assert "sensitive" not in body["message"]
+
+
+def test_unexpected_error_is_readable_by_the_browser() -> None:
+    app = create_app(Settings(**TEST_ENV))
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("secret detail")
+
+    origin = Settings(**TEST_ENV).cors_origins_list[0]
+    response = TestClient(app).get("/boom", headers={"Origin": origin})
+
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == origin

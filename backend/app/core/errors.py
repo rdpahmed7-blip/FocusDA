@@ -1,4 +1,5 @@
 import logging
+from traceback import extract_tb
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -44,6 +45,18 @@ def error_response(
     return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
+def unexpected_error_response(exc: Exception) -> JSONResponse:
+    # Log only the type and code locations so request payloads and personal data stay out of logs.
+    path = " > ".join(f"{frame.name}:{frame.lineno}" for frame in extract_tb(exc.__traceback__))
+    logger.error("Unhandled exception: %s at %s", type(exc).__name__, path)
+    return error_response(
+        500,
+        "INTERNAL_ERROR",
+        "An unexpected error occurred.",
+        "Please try again in a moment.",
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
@@ -83,15 +96,4 @@ def register_error_handlers(app: FastAPI) -> None:
             "VALIDATION_ERROR",
             message,
             "Check the request fields and try again.",
-        )
-
-    @app.exception_handler(Exception)
-    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-        # Log only the exception type so request payloads and personal data stay out of logs.
-        logger.error("Unhandled exception: %s", type(exc).__name__)
-        return error_response(
-            500,
-            "INTERNAL_ERROR",
-            "An unexpected error occurred.",
-            "Please try again in a moment.",
         )

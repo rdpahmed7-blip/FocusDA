@@ -179,8 +179,13 @@ class Imputer:
 class Encoder:
     """One-hot encoder with consistent boolean/text normalization and strict unknown handling."""
 
-    def __init__(self, categorical_cols: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        categorical_cols: list[str] | None = None,
+        known_categories: dict[str, set[str]] | None = None,
+    ) -> None:
         self.categorical_cols = list(categorical_cols) if categorical_cols is not None else None
+        self.known_categories = known_categories or {}
         self.categorical_cols_: list[str] = []
         self.passthrough_cols_: list[str] = []
         self.categories_: list[list[str]] = []
@@ -203,7 +208,8 @@ class Encoder:
 
             categories: list[list[str]] = []
             for col in self.categorical_cols_:
-                categories.append(self._fit_column(X[col], col))
+                fitted = self._fit_column(X[col], col)
+                categories.append(sorted(self.known_categories.get(col, set()).union(fitted)))
             self.categories_ = categories
         else:
             arr = _validate_2d_array(np.asarray(X), "Encoder")

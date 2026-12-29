@@ -50,6 +50,7 @@
   "options": {
     "formats": ["number", "percent", "currency"],
     "decimals": [0, 1, 2],
+    "sorts": ["desc", "asc"],
     "legend_positions": ["top", "bottom", "left", "right", "none"]
   }
 }

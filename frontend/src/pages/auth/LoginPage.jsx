@@ -1,99 +1,36 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../../api/supabase.js";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { homePath } from "../../app/destinations.js";
+import { site } from "../../content/site.js";
+import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { useAuth } from "../../state/auth.jsx";
-import { FormTemplate } from "../../templates/page/FormTemplate.jsx";
-import messages from "../../../../shared/content/messages.json";
+import { FormCard } from "../../templates/sections/FormCard.jsx";
+import { LoginForm } from "./LoginForm.jsx";
+
+const copy = site.login;
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const { refreshMe } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  usePageMeta(copy.meta.title, copy.meta.description);
+  const { session, me } = useAuth();
+  const location = useLocation();
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setError("");
-    if (!supabase) {
-      setError("Authentication is not configured.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInError || !data.session) {
-        setError(messages.ui.login_invalid);
-        return;
-      }
-      if (!data.session.user?.email_confirmed_at) {
-        navigate("/check-email", { state: { email: email.trim() } });
-        return;
-      }
-      const me = await refreshMe(data.session);
-      if (me?.profile?.role === "admin" && me.profile.must_change_password) {
-        navigate("/account/change-password");
-        return;
-      }
-      navigate("/workspace");
-    } catch {
-      setError(messages.ui.login_invalid);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  if (session && me) {
+    const home = homePath(me);
+    const target = home === "/workspace" ? (location.state?.from ?? home) : home;
+    return <Navigate to={target} replace />;
+  }
 
   return (
-    <FormTemplate title="Log in">
-      <form onSubmit={handleSubmit} noValidate>
-        {error ? (
-          <div className="banner banner-error" role="alert">
-            {error}
-          </div>
-        ) : null}
-        <div className="field-group">
-          <label className="field-label" htmlFor="login-email">
-            Email
-          </label>
-          <input
-            id="login-email"
-            className="field-input"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </div>
-        <div className="field-group">
-          <label className="field-label" htmlFor="login-password">
-            Password
-          </label>
-          <input
-            id="login-password"
-            className="field-input"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </div>
-        <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
-          {submitting ? "Logging in..." : "Log in"}
-        </button>
-        <p className="helper-text">
-          <Link to="/reset-password">Forgot password?</Link>
-        </p>
-        <p className="helper-text">
-          New to FocusDA? <Link to="/signup">Create account</Link>
-        </p>
-      </form>
-    </FormTemplate>
+    <div className="hero-enter">
+      <FormCard title={copy.title}>
+        <LoginForm>
+          <p className="form-note">
+            <Link to={site.forgot.path}>{copy.forgot}</Link>
+          </p>
+          <p className="form-note">
+            {copy.new_user} <Link to={site.signup.path}>{copy.create}</Link>
+          </p>
+        </LoginForm>
+      </FormCard>
+    </div>
   );
 }

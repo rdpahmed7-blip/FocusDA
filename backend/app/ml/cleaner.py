@@ -5,7 +5,13 @@ import numpy as np
 import pandas as pd
 
 from app.core.errors import AppError
-from app.ml.profiler import detect_column_types, flag_outliers, parse_amount_series
+from app.ml.preprocess import normalize_category
+from app.ml.profiler import (
+    detect_column_types,
+    flag_outliers,
+    is_rupee_column,
+    parse_amount_series,
+)
 from app.services.plans import get_limits, load_messages
 
 
@@ -31,8 +37,11 @@ def clean_dataframe(
     raw_row_count = len(cleaned)
     column_types = detect_column_types(cleaned, free_text_unique_threshold=free_text_threshold)
 
+    units: dict[str, str] = {}
     for col, col_type in column_types.items():
         if col_type == "number":
+            if is_rupee_column(cleaned[col]):
+                units[col] = "Rs."
             if not pd.api.types.is_numeric_dtype(cleaned[col]):
                 cleaned[col] = parse_amount_series(cleaned[col])
             cleaned[col] = pd.to_numeric(cleaned[col], errors="coerce").replace(
@@ -59,6 +68,10 @@ def clean_dataframe(
             spec["fix"],
         )
 
+    if cleaned[usable_columns].notna().sum().max() < min_usable_rows:
+        spec = messages["file_errors"]["NO_USABLE_LABEL"]
+        raise AppError(400, "NO_USABLE_LABEL", spec["message"], spec["fix"])
+
     missing_numbers_filled = 0
     missing_categories_filled = 0
     dates_left_empty = 0
@@ -70,6 +83,7 @@ def clean_dataframe(
         col_type = column_types[col]
         missing_count = int(cleaned[col].isna().sum())
         col_outliers = 0
+        filled_values = pd.factorize(cleaned[col])[1]
 
         if col_type == "number":
             missing_numbers_filled += missing_count
@@ -90,6 +104,13 @@ def clean_dataframe(
                 "used": col_type != "free_text",
                 "missing_count": missing_count,
                 "outliers_count": col_outliers,
+                "unique_count": len(filled_values),
+                "unit": units.get(col),
+                "values": (
+                    sorted({normalize_category(v) for v in filled_values})
+                    if col_type == "category"
+                    else None
+                ),
             }
         )
 

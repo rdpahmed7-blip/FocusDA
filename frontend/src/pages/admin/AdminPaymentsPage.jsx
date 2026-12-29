@@ -1,137 +1,175 @@
-import { useCallback, useEffect, useState } from "react";
-import messages from "../../../../shared/content/messages.json";
-import { apiRequest } from "../../api/client.js";
-import { useAuth } from "../../state/auth.jsx";
-import { ListTemplate } from "../../templates/page/ListTemplate.jsx";
+import { useState } from "react";
+import { Button } from "../../components/ui/Button.jsx";
+import { DataTable } from "../../components/ui/DataTable.jsx";
+import { Dialog } from "../../components/ui/Dialog.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Field } from "../../components/ui/Field.jsx";
+import { Tabs } from "../../components/ui/Tabs.jsx";
+import { Toast } from "../../components/ui/Toast.jsx";
+import { messages, plansConfig } from "../../content/site.js";
+import { useAction } from "../../hooks/useAction.js";
+import { useApi, useLoad } from "../../hooks/useApi.js";
+import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { formatAmount, formatRecentDate } from "../../utils/format.js";
 
-export function AdminPaymentsPage() {
-  const { session } = useAuth();
-  const accessToken = session?.access_token;
+const STATUSES = [
+  ["pending", "Pending"],
+  ["approved", "Approved"],
+  ["rejected", "Rejected"],
+];
+const FLAGS = [
+  ["duplicate_transaction_id", "Duplicate ID"],
+  ["amount_mismatch", "Amount mismatch"],
+];
 
-  const [rows, setRows] = useState([]);
-  const [rejectReasons, setRejectReasons] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+const BASE_COLUMNS = [
+  {
+    key: "name",
+    label: "User",
+    render: ({ name, email }) => (
+      <>
+        {name}
+        <span className="cell-note">{email}</span>
+      </>
+    ),
+  },
+  { key: "amount", label: "Amount", render: ({ amount }) => formatAmount(amount, "Rs.") },
+  {
+    key: "transaction_id",
+    label: "Transaction ID",
+    render: (row) => (
+      <>
+        {row.transaction_id}{" "}
+        {FLAGS.filter(([flag]) => row[flag]).map(([flag, label]) => (
+          <span key={flag} className="chip chip-gold">
+            {label}
+          </span>
+        ))}
+      </>
+    ),
+  },
+  {
+    key: "created_at",
+    label: "Submitted",
+    render: ({ created_at: submitted }) => formatRecentDate(submitted),
+  },
+];
 
-  const load = useCallback(async () => {
-    if (!accessToken) return;
-    setLoading(true);
-    try {
-      const data = await apiRequest("/api/v1/admin/payments", { accessToken });
-      setRows(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
+const REVIEWED_COLUMNS = [
+  ...BASE_COLUMNS,
+  { key: "reviewed_at", label: "Reviewed", render: (row) => formatRecentDate(row.reviewed_at) },
+  { key: "reject_reason", label: "Reason" },
+];
 
-  useEffect(() => {
-    load();
-  }, [load]);
+function RejectDialog({ payment, onReject, onClose }) {
+  const [reason, setReason] = useState("");
+  const { running, error, run } = useAction();
+  return (
+    <Dialog title={`Reject the payment of ${payment.name}?`} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(() => onReject(payment, { reason }));
+        }}
+      >
+        <ErrorBanner error={error} />
+        <Field
+          label="Reason"
+          maxLength={300}
+          required
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+        <div className="button-row">
+          <Button type="submit" loading={running} disabled={!reason.trim()}>
+            Reject payment
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
 
-  const handleApprove = async (id) => {
-    setError(null);
-    try {
-      await apiRequest(`/api/v1/admin/payments/${id}/approve`, {
-        method: "POST",
-        accessToken,
-      });
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
+function PaymentTabs({ payments, reload }) {
+  const request = useApi();
+  const [status, setStatus] = useState("pending");
+  const [rejecting, setRejecting] = useState(null);
+  const [toast, setToast] = useState("");
+  const { running, error, run } = useAction();
+
+  const review = async ({ id }, decision, body) => {
+    await request(`/admin/payments/${id}/${decision}`, { method: "POST", body });
+    setRejecting(null);
+    setToast(decision === "approve" ? "Payment approved." : "Payment rejected.");
+    await reload();
   };
 
-  const handleReject = async (id) => {
-    const reason = (rejectReasons[id] || "").trim();
-    if (!reason) {
-      setError("Enter a rejection reason before rejecting.");
-      return;
-    }
-    setError(null);
-    try {
-      await apiRequest(`/api/v1/admin/payments/${id}/reject`, {
-        method: "POST",
-        accessToken,
-        body: { reason },
-      });
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
+  const withStatus = (name) => payments.filter((row) => row.status === name);
+  const tabs = STATUSES.map(([id, label]) => ({
+    id,
+    label: id === "pending" ? `${label} (${withStatus(id).length})` : label,
+  }));
+  const pendingColumns = [
+    ...BASE_COLUMNS,
+    {
+      key: "action",
+      label: "Action",
+      render: (row) => (
+        <div className="cell-actions">
+          <Button disabled={running} onClick={() => run(() => review(row, "approve"))}>
+            Approve
+          </Button>
+          <Button variant="secondary" disabled={running} onClick={() => setRejecting(row)}>
+            Reject
+          </Button>
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <ListTemplate title="Payment requests" subtitle="Review and approve upgrade requests.">
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          {error}
-        </div>
+    <div className="stack">
+      <ErrorBanner error={error} />
+      <Tabs label="Payment requests" tabs={tabs} current={status} onChange={setStatus}>
+        <DataTable
+          caption="Payment requests"
+          columns={status === "pending" ? pendingColumns : REVIEWED_COLUMNS}
+          rows={withStatus(status)}
+          rowKey={({ id }) => id}
+          empty={messages.empty_states.payments}
+        />
+      </Tabs>
+      <section className="card">
+        <h2>Before approving</h2>
+        <ul className="plain-list">
+          <li>
+            Confirm the amount received matches{" "}
+            {formatAmount(plansConfig.plans.premium.price_pkr, "Rs.")}.
+          </li>
+          <li>Check that the transaction ID has not been used before.</li>
+          <li>Approval upgrades the account and sends an email.</li>
+        </ul>
+      </section>
+      {rejecting ? (
+        <RejectDialog
+          payment={rejecting}
+          onReject={(row, body) => review(row, "reject", body)}
+          onClose={() => setRejecting(null)}
+        />
       ) : null}
-      {loading ? <p className="status-text">Loading payment requests...</p> : null}
+      <Toast message={toast} setMessage={setToast} />
+    </div>
+  );
+}
 
-      {!loading && rows.length === 0 ? (
-        <p className="muted-text">{messages.empty_states.payments}</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Amount</th>
-                <th>Transaction ID</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((req) => (
-                <tr key={req.id}>
-                  <td>{req.name}</td>
-                  <td>PKR {req.amount}</td>
-                  <td>{req.transaction_id}</td>
-                  <td>
-                    <span className="chip chip-mint">{req.status}</span>
-                  </td>
-                  <td>
-                    {req.status === "pending" ? (
-                      <div className="step-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={() => handleApprove(req.id)}
-                        >
-                          Approve
-                        </button>
-                        <input
-                          type="text"
-                          className="field-input"
-                          aria-label={`Rejection reason for ${req.transaction_id}`}
-                          placeholder="Reason"
-                          value={rejectReasons[req.id] || ""}
-                          onChange={(e) =>
-                            setRejectReasons((prev) => ({ ...prev, [req.id]: e.target.value }))
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => handleReject(req.id)}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    ) : (
-                      req.reject_reason || "Reviewed"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </ListTemplate>
+export function AdminPaymentsPage() {
+  const source = useLoad("/admin/payments");
+  return (
+    <LoadedPage title="Payment requests" source={source}>
+      {(payments) => <PaymentTabs payments={payments} reload={source.reload} />}
+    </LoadedPage>
   );
 }

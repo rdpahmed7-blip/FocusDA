@@ -5,6 +5,7 @@ import pandas as pd
 
 from app.ml.formulas import evaluate_formula
 from app.ml.preprocess import Pipeline
+from app.ml.profiler import parse_amount_series
 from app.services.plans import load_messages
 
 
@@ -29,6 +30,28 @@ def resolve_range_label(
     return str(load_messages()["ui"]["outside_defined_ranges"])
 
 
+def prepare_inputs(
+    df: pd.DataFrame,
+    input_cols: list[str],
+    column_types: dict[str, str],
+) -> pd.DataFrame:
+    """Select the model inputs and read amounts the same way the upload step does."""
+    missing = [col for col in input_cols if col not in df.columns]
+    if missing:
+        raise ValueError(f"Missing input columns: {', '.join(missing)}.")
+    prepared = df[input_cols].copy()
+    for col in input_cols:
+        if column_types.get(col) != "number" or pd.api.types.is_numeric_dtype(prepared[col]):
+            continue
+        raw = prepared[col]
+        parsed = parse_amount_series(raw)
+        unreadable = parsed.isna() & raw.notna() & (raw.astype(str).str.strip() != "")
+        if unreadable.any():
+            raise ValueError(f"Column '{col}' must contain numbers.")
+        prepared[col] = parsed
+    return prepared
+
+
 def _format_prediction(val: Any) -> Any:
     if isinstance(val, np.generic):
         return val.item()
@@ -40,11 +63,12 @@ def predict_single(
     values: dict[str, Any],
     input_cols: list[str],
     *,
+    column_types: dict[str, str],
     ranges: list[dict[str, Any]] | None = None,
 ) -> tuple[Any, str | None]:
     """Run single-row prediction and return (prediction, range_label)."""
     row = {col: values.get(col) for col in input_cols}
-    df = pd.DataFrame([row], columns=input_cols)
+    df = prepare_inputs(pd.DataFrame([row], columns=input_cols), input_cols, column_types)
     pred = _format_prediction(pipeline.predict(df)[0])
     return pred, resolve_range_label(pred, ranges)
 
@@ -54,10 +78,11 @@ def predict_batch(
     df: pd.DataFrame,
     input_cols: list[str],
     *,
+    column_types: dict[str, str],
     ranges: list[dict[str, Any]] | None = None,
 ) -> pd.DataFrame:
     """Run batch prediction on a DataFrame and append prediction columns."""
-    preds = pipeline.predict(df[input_cols])
+    preds = pipeline.predict(prepare_inputs(df, input_cols, column_types))
     out = df.copy()
     out["prediction"] = [_format_prediction(p) for p in preds]
     if ranges:
@@ -70,6 +95,7 @@ def predict_what_if(
     scenarios: list[dict[str, Any]],
     input_cols: list[str],
     *,
+    column_types: dict[str, str],
     formulas: dict[str, str] | None = None,
     lookup_tables: dict[str, pd.DataFrame] | None = None,
     ranges: list[dict[str, Any]] | None = None,
@@ -87,7 +113,7 @@ def predict_what_if(
                 )
         resolved_rows.append(row)
 
-    df = pd.DataFrame(resolved_rows, columns=input_cols)
+    df = prepare_inputs(pd.DataFrame(resolved_rows, columns=input_cols), input_cols, column_types)
     preds = pipeline.predict(df)
     results: list[dict[str, Any]] = []
     for row, pred in zip(resolved_rows, preds, strict=True):

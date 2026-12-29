@@ -1,141 +1,120 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../../api/supabase.js";
-import { FormTemplate } from "../../templates/page/FormTemplate.jsx";
-import plansConfig from "../../../../shared/config/plans.json";
+import { authErrorMessage, pageUrl, supabase } from "../../api/supabase.js";
+import { Banner } from "../../components/ui/Banner.jsx";
+import { Button } from "../../components/ui/Button.jsx";
+import { Field, PasswordField } from "../../components/ui/Field.jsx";
+import { site } from "../../content/site.js";
+import { usePageMeta } from "../../hooks/usePageMeta.js";
+import { BrandPanel } from "../../templates/sections/BrandPanel.jsx";
+import { FormCard } from "../../templates/sections/FormCard.jsx";
+import { accountFieldError } from "../../utils/validation.js";
 
-const PHONE_REGEX = /^[0-9+\-\s()]{7,20}$/;
-const MIN_PASSWORD = plansConfig.limits.user_password_min_length;
+const copy = site.signup;
 
-function validateField(name, value) {
-  const trimmed = value.trim();
-  if (!trimmed) return "This field is required.";
-  if (name === "email" && !trimmed.includes("@")) return "Enter a valid email address.";
-  if (name === "phone" && !PHONE_REGEX.test(trimmed)) return "Enter a valid phone number.";
-  if (name === "password" && value.length < MIN_PASSWORD) {
-    return `Password must be at least ${MIN_PASSWORD} characters.`;
-  }
-  return "";
-}
+const FIELDS = [
+  { name: "name", autoComplete: "name" },
+  { name: "email", type: "email", autoComplete: "email" },
+  { name: "phone", type: "tel", autoComplete: "tel", help: copy.phone_help },
+  { name: "organization", autoComplete: "organization" },
+  { name: "job_role", autoComplete: "organization-title" },
+  {
+    name: "password",
+    autoComplete: "new-password",
+    help: copy.password_help,
+    component: PasswordField,
+  },
+];
+
+const EMPTY = Object.fromEntries(FIELDS.map((field) => [field.name, ""]));
 
 export function SignupPage() {
+  usePageMeta(copy.meta.title, copy.meta.description);
   const navigate = useNavigate();
-  const [fields, setFields] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    password: "",
-    organization: "",
-    job_role: "",
-  });
+  const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setFields((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleBlur = (event) => {
-    const { name, value } = event.target;
-    setErrors((prev) => ({ ...prev, [name]: validateField(name, value) }));
-  };
+  const validate = (name) =>
+    setErrors((current) => ({ ...current, [name]: accountFieldError(name, values[name]) }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setFormError("");
-    const nextErrors = {};
-    for (const [name, value] of Object.entries(fields)) {
-      const error = validateField(name, value);
-      if (error) nextErrors[name] = error;
-    }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    if (!supabase) {
-      setFormError("Authentication is not configured.");
-      return;
-    }
+    const found = Object.fromEntries(
+      FIELDS.map(({ name }) => [name, accountFieldError(name, values[name])])
+    );
+    setErrors(found);
+    if (Object.values(found).some(Boolean)) return;
 
     setSubmitting(true);
-    try {
-      const email = fields.email.trim();
-      const { error } = await supabase.auth.signUp({
-        email,
-        password: fields.password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/login`,
-          data: {
-            name: fields.name.trim(),
-            phone: fields.phone.trim(),
-            organization: fields.organization.trim(),
-            job_role: fields.job_role.trim(),
-          },
-        },
+    const { email, password, ...profile } = values;
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: pageUrl(site.verify.path),
+        data: Object.fromEntries(
+          Object.entries(profile).map(([name, value]) => [name, value.trim()])
+        ),
+      },
+    });
+    setSubmitting(false);
+
+    // For an address that already has an account, Supabase answers without identities.
+    if (error?.code === "user_already_exists" || data?.user?.identities?.length === 0) {
+      setErrors({
+        email: (
+          <>
+            {copy.errors.email_taken} <Link to={site.login.path}>{copy.email_taken_link}</Link>
+          </>
+        ),
       });
-      if (error) {
-        setFormError(error.message);
-        return;
-      }
-      navigate("/check-email", { state: { email } });
-    } finally {
-      setSubmitting(false);
+      return;
     }
+    if (error) {
+      setFormError(authErrorMessage(error));
+      return;
+    }
+    navigate(site.verify.path, { state: { email: email.trim() } });
   };
 
-  const renderInput = (name, label, type = "text", autoComplete = undefined) => (
-    <div className="field-group">
-      <label className="field-label" htmlFor={`signup-${name}`}>
-        {label}
-      </label>
-      <input
-        id={`signup-${name}`}
-        className={`field-input${errors[name] ? " field-input-error" : ""}`}
-        name={name}
-        type={type}
-        value={fields[name]}
-        onChange={handleChange}
-        onBlur={handleBlur}
-        autoComplete={autoComplete}
-        required
-      />
-      {errors[name] ? (
-        <span className="field-error" role="alert">
-          {errors[name]}
-        </span>
-      ) : null}
-    </div>
-  );
-
   return (
-    <FormTemplate
-      title="Create your account"
-      subtitle="We will email a link to verify your address."
-    >
-      <form onSubmit={handleSubmit} noValidate>
-        {formError ? (
-          <div className="banner banner-error" role="alert">
-            {formError}
+    <div className="signup-split">
+      <BrandPanel {...copy.brand} />
+      <FormCard title={copy.title} wide>
+        <form onSubmit={handleSubmit} noValidate>
+          {formError ? <Banner tone="error">{formError}</Banner> : null}
+          <div className="form-grid">
+            {FIELDS.map(({ name, component: Control = Field, ...field }) => (
+              <Control
+                key={name}
+                {...field}
+                label={copy.fields[name]}
+                name={name}
+                value={values[name]}
+                error={errors[name]}
+                required
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, [name]: event.target.value }))
+                }
+                onBlur={() => validate(name)}
+              />
+            ))}
           </div>
-        ) : null}
-        {renderInput("name", "Full name", "text", "name")}
-        {renderInput("email", "Email", "email", "email")}
-        {renderInput("phone", "Phone number", "tel", "tel")}
-        {renderInput("password", "Password", "password", "new-password")}
-        {renderInput("organization", "Organization", "text", "organization")}
-        {renderInput("job_role", "Job role", "text", "organization-title")}
-        <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
-          {submitting ? "Creating account..." : "Create account"}
-        </button>
-        <p className="helper-text">Password: at least {MIN_PASSWORD} characters.</p>
-        <p className="helper-text">
-          The phone number is stored for contact only and is not verified.
-        </p>
-        <p className="helper-text">
-          Already have an account? <Link to="/login">Log in</Link>
-        </p>
-      </form>
-    </FormTemplate>
+          <Button type="submit" block loading={submitting}>
+            {copy.button}
+          </Button>
+          <p className="form-note">
+            By creating an account you agree to the <Link to={site.terms.path}>Terms</Link> and{" "}
+            <Link to={site.privacy.path}>Privacy Policy</Link>.
+          </p>
+          <p className="form-note">
+            Already have an account? <Link to={site.login.path}>Log in</Link>
+          </p>
+        </form>
+      </FormCard>
+    </div>
   );
 }

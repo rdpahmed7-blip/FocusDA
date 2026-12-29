@@ -11,6 +11,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=True,
+        # A copied .env.example leaves optional values blank; blanks must mean "use the default".
+        env_ignore_empty=True,
     )
 
     APP_ENV: Literal["development", "staging", "production", "test"]
@@ -80,6 +82,9 @@ class Settings(BaseSettings):
         origins = self.cors_origins_list
         if not origins:
             raise ValueError("APP_CORS_ORIGINS must include at least one origin.")
+
+        if self.EMAIL_PROVIDER == "ses":
+            raise ValueError("EMAIL_PROVIDER 'ses' is not available yet; use 'resend'.")
 
         if self.APP_ENV == "production":
             if self.SUPABASE_SECRET_KEY == self.SUPABASE_PUBLISHABLE_KEY:

@@ -1,3 +1,5 @@
 Your FocusDA Premium expires soon
 
-Your Premium plan expires on ${premium_until}. Renew from the Plan page to keep 300 daily tokens and saved report history.
+Your Premium plan ends on {{ premium_until }}. Premium does not renew automatically. When it ends you return to Free, and your saved reports stay readable.
+
+Open Plan: {{ site_url }}/plan

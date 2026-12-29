@@ -1,7 +1,15 @@
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from app.services.email.outbox import EmailOutboxService, render_email_template
+import httpx
+
+from app.services.email.outbox import (
+    EmailOutboxService,
+    SupabaseOutboxRepository,
+    render_email_template,
+)
+from app.services.notifications import retry_due_emails
 from app.services.plans import get_plan_limits
 from tests.test_phase8_api import _build_client, _FakeOutboxRepo
 
@@ -184,7 +192,7 @@ class _FlakyProvider:
 def test_email_retry_without_double_send_and_template_escaping() -> None:
     html_body, text_body = render_email_template(
         "payment_rejected",
-        {"reason": "<script>alert(1)</script>"},
+        {"reason": "<script>alert(1)</script>", "site_url": "https://example.com"},
     )
     assert "&lt;script&gt;" in html_body
     assert "<script>" not in html_body
@@ -238,3 +246,44 @@ def test_email_retry_without_double_send_and_template_escaping() -> None:
     )
     assert r4["status"] == "sent"
     assert provider.sent_calls == 3
+
+
+def test_failed_payment_email_is_resent_by_cleanup_job() -> None:
+    client, _, deps = _build_client(role="admin", aal="aal2")
+    buyer = uuid4()
+    deps["admin_repo"].emails[str(buyer)] = "buyer@example.com"
+    service = EmailOutboxService(repo=deps["outbox_repo"], provider=_FlakyProvider(fail_times=1))
+    client.app.state.outbox_service = service
+    payment = deps["payment_repo"].create_request(
+        user_id=buyer, name="Buyer", amount=2999, transaction_id="TX-E"
+    )
+    client.post(
+        f"/api/v1/admin/payments/{payment['id']}/reject",
+        headers={"Authorization": "Bearer t"},
+        json={"reason": "No match"},
+    )
+    row = next(iter(deps["outbox_repo"].rows.values()))
+    assert (row["status"], row["attempts"]) == ("pending", 1)
+
+    state = client.app.state
+    args = (service, state.payment_repo, state.auth_repo, state.settings)
+    assert retry_due_emails(*args) == 0
+    assert retry_due_emails(*args, now=datetime.now(UTC) + timedelta(hours=1)) == 1
+    assert row["status"] == "sent"
+
+
+def test_outbox_fails_after_three_retries() -> None:
+    statuses: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        statuses.append(json.loads(request.content)["status"])
+        return httpx.Response(204)
+
+    repo = SupabaseOutboxRepository(
+        "https://example.supabase.co",
+        "secret",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    for attempts in range(1, 5):
+        repo.mark_retry("row", attempts, datetime.now(UTC), "RuntimeError")
+    assert statuses == ["pending", "pending", "pending", "failed"]

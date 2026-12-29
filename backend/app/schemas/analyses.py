@@ -17,5 +17,13 @@ class ActiveAnalysisItem(BaseModel):
     status: str
     columns: list[dict[str, Any]]
     cleaning_report: dict[str, Any]
+    label: str | None = None
+    inputs: list[str] | None = None
+    ranges: list[dict[str, Any]] | None = None
+    task: str | None = None
+    model_name: str | None = None
+    metrics: dict[str, Any] | None = None
+    skipped_models: list[str] | None = None
+    chart_options: dict[str, Any] | None = None
     created_at: datetime
     expires_at: datetime

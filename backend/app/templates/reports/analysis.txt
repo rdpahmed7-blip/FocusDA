@@ -1,0 +1,35 @@
+{{ title }}
+{{ "=" * title|length }}
+
+DATA
+Rows used: {{ "{:,}".format(cleaning.row_count|default(0)) }}
+Duplicate rows removed: {{ cleaning.duplicates_removed|default(0) }}
+Missing numbers filled (median): {{ cleaning.missing_numbers_filled|default(0) }}
+Missing categories filled: {{ cleaning.missing_categories_filled|default(0) }}
+Outliers flagged (IQR rule): {{ cleaning.outliers_flagged|default(0) }}
+Dates left empty: {{ cleaning.dates_left_empty|default(0) }}
+
+FINDINGS
+{% for item in insights %}
+- {{ item.title }}: {{ item.summary }}
+{% endfor %}
+
+MODEL QUALITY
+Task: {{ model.task|capitalize }}
+Model: {{ model.best_model_name|replace("_", " ")|capitalize }}
+{% if model.task == "regression" %}
+R-squared: {{ "%.2f"|format(model.test_metrics.r2) }}
+RMSE: {{ "{:,.2f}".format(model.test_metrics.rmse) }}
+{% else %}
+Accuracy: {{ "%.0f"|format(model.test_metrics.accuracy * 100) }}%
+Precision: {{ "%.2f"|format(model.test_metrics.precision_macro) }}
+Recall: {{ "%.2f"|format(model.test_metrics.recall_macro) }}
+{% endif %}
+{% for warning in model.warnings %}
+Note: {{ warning }}
+{% endfor %}
+{% if model.skipped_models %}
+Models skipped at the time limit: {{ model.skipped_models|join(", ") }}
+{% endif %}
+
+Predictions are estimates and depend on the quality of your data.

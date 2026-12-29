@@ -1,5 +1,8 @@
 {
   "verification": "Verify your email to start using FocusDA",
   "password_reset": "Reset your FocusDA password",
-  "payment_approved": "Your FocusDA Premium is active"
+  "payment_approved": "Your FocusDA Premium is active",
+  "payment_rejected": "Payment request update",
+  "admin_welcome": "Welcome to FocusDA Admin",
+  "premium_expiry_reminder": "Your FocusDA Premium expires soon"
 }

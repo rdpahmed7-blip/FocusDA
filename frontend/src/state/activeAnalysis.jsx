@@ -1,116 +1,79 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { apiRequest } from "../api/client.js";
-import { useAuth } from "./auth.jsx";
+import { useApi } from "../hooks/useApi.js";
+import { formatTimeLeft } from "../utils/format.js";
+
+const CLOCK_REFRESH_MS = 30_000;
 
 const ActiveAnalysisContext = createContext(null);
 
 export function ActiveAnalysisProvider({ children }) {
-  const { session } = useAuth();
-  const accessToken = session?.access_token || "";
-
-  const [analyses, setAnalyses] = useState([]);
+  const request = useApi();
+  const [analyses, setAnalyses] = useState(null);
   const [activeId, setActiveId] = useState(null);
-  const [activeAnalysis, setActiveAnalysisState] = useState(null);
-  const [trainResults, setTrainResults] = useState(null);
-  const [loadingAnalyses, setLoadingAnalyses] = useState(false);
+  const [error, setError] = useState(null);
+  const [, setTick] = useState(0);
 
-  const refreshAnalyses = useCallback(async () => {
-    if (!accessToken) return [];
-    setLoadingAnalyses(true);
+  const reload = useCallback(async () => {
+    setError(null);
     try {
-      const list = await apiRequest("/api/v1/analyses/active", { accessToken });
-      const rows = Array.isArray(list) ? list : [];
+      const rows = await request("/analyses/active");
       setAnalyses(rows);
-      if (rows.length > 0) {
-        setActiveId((prev) => {
-          const match = rows.find((r) => r.id === prev);
-          return match ? prev : rows[0].id;
-        });
-        setActiveAnalysisState((prev) => {
-          if (prev && rows.some((r) => r.id === prev.id)) return prev;
-          return rows[0];
-        });
-      }
-      return rows;
-    } catch {
-      return [];
-    } finally {
-      setLoadingAnalyses(false);
+      setActiveId((current) =>
+        rows.some((row) => row.id === current) ? current : (rows[0]?.id ?? null)
+      );
+    } catch (failure) {
+      setError(failure);
     }
-  }, [accessToken]);
+  }, [request]);
 
   useEffect(() => {
-    refreshAnalyses();
-  }, [refreshAnalyses]);
+    // A renewed login token gives a new request function; the loaded analyses stay valid.
+    if (analyses === null) reload();
+  }, [analyses, reload]);
 
-  const selectAnalysis = useCallback(
-    (id) => {
-      setActiveId(id);
-      const found = analyses.find((a) => a.id === id) || null;
-      setActiveAnalysisState(found);
-      setTrainResults(null);
-    },
-    [analyses]
-  );
-
-  const setActiveAnalysis = useCallback((analysis) => {
-    if (!analysis) {
-      setActiveId(null);
-      setActiveAnalysisState(null);
-      setTrainResults(null);
-      return;
-    }
-    const id = analysis.analysis_id || analysis.id;
-    const normalized = { ...analysis, id };
-    setActiveId(id);
-    setActiveAnalysisState(normalized);
-    setTrainResults(null);
-    setAnalyses((prev) => {
-      const rest = prev.filter((item) => item.id !== id);
-      return [normalized, ...rest];
-    });
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_REFRESH_MS);
+    return () => clearInterval(timer);
   }, []);
 
-  const updateActiveAnalysis = useCallback((patch) => {
-    setActiveAnalysisState((prev) => (prev ? { ...prev, ...patch } : prev));
-    setAnalyses((prev) =>
-      prev.map((item) => (item.id === activeId ? { ...item, ...patch } : item))
+  const addAnalysis = useCallback(({ analysis_id: id, ...details }) => {
+    const analysis = { ...details, id, status: "ready", created_at: new Date().toISOString() };
+    setAnalyses((current) => [analysis, ...current]);
+    setActiveId(id);
+  }, []);
+
+  const updateAnalysis = useCallback((id, changes) => {
+    setAnalyses((current) =>
+      current.map((item) => (item.id === id ? { ...item, ...changes } : item))
     );
-  }, [activeId]);
+  }, []);
 
-  const isExpired = useMemo(() => {
-    if (!activeAnalysis?.expires_at) return false;
-    return new Date(activeAnalysis.expires_at).getTime() <= Date.now();
-  }, [activeAnalysis]);
+  const analysis = analyses?.find((item) => item.id === activeId) ?? null;
+  const timeLeft = analysis && formatTimeLeft(analysis.expires_at);
 
-  const hasData = Boolean(activeAnalysis && !isExpired);
-  const isTrained = Boolean(
-    hasData && (activeAnalysis?.status === "trained" || trainResults?.status === "trained")
+  const value = useMemo(
+    () => ({
+      analyses: analyses ?? [],
+      loading: analyses === null,
+      error,
+      analysis,
+      timeLeft,
+      hasData: Boolean(timeLeft),
+      isExpired: Boolean(analysis) && !timeLeft,
+      isTrained: Boolean(timeLeft) && analysis.status === "trained",
+      reload,
+      selectAnalysis: setActiveId,
+      addAnalysis,
+      updateAnalysis,
+    }),
+    [analyses, error, analysis, timeLeft, reload, addAnalysis, updateAnalysis]
   );
-
-  const value = {
-    analyses,
-    activeId,
-    activeAnalysis,
-    trainResults,
-    loadingAnalyses,
-    hasData,
-    isTrained,
-    isExpired,
-    refreshAnalyses,
-    selectAnalysis,
-    setActiveAnalysis,
-    updateActiveAnalysis,
-    setTrainResults,
-  };
 
   return <ActiveAnalysisContext.Provider value={value}>{children}</ActiveAnalysisContext.Provider>;
 }
 
 export function useActiveAnalysis() {
-  const ctx = useContext(ActiveAnalysisContext);
-  if (!ctx) {
-    throw new Error("useActiveAnalysis must be used inside ActiveAnalysisProvider.");
-  }
-  return ctx;
+  const context = useContext(ActiveAnalysisContext);
+  if (!context) throw new Error("useActiveAnalysis must be used inside ActiveAnalysisProvider.");
+  return context;
 }

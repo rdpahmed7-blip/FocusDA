@@ -1,3 +1,5 @@
 Welcome to FocusDA Admin
 
-An administrator account has been created for you. Sign in and change your temporary password immediately.
+An administrator account has been created for you. You will receive the initial password in person or by phone. Change it when you first sign in.
+
+Log in: {{ site_url }}/admin/login

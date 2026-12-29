@@ -1,6 +1,7 @@
 import contextlib
 import io
 import threading
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -18,11 +19,11 @@ from app.ml.cleaner import clean_dataframe, dataframe_to_csv_bytes
 from app.ml.insights import generate_insights
 from app.ml.loader import load_dataframe
 from app.ml.persist import serialize_pipeline
-from app.ml.trainer import TrainResult, train_model
+from app.ml.trainer import train_model
 from app.schemas.analyses import ActiveAnalysisItem, CreateAnalysisResponse
-from app.schemas.phase8 import ChartRequest, ReportRequest, TrainRangeItem, TrainRequest
+from app.schemas.phase8 import ChartRequest, TrainRangeItem, TrainRequest
 from app.services.plans import get_plan_limits, get_training_cost, get_upload_cost, load_messages
-from app.services.reports import export_report
+from app.services.reports import render_report
 from app.services.storage import AnalysisRepository, StorageService
 from app.services.tokens import TokenService, TokenSpendResult
 
@@ -68,6 +69,39 @@ def charge_or_402(
         reason=reason,
         analysis_id=analysis_id,
     )
+
+
+@contextlib.contextmanager
+def charged_step(
+    token_service: TokenService,
+    *,
+    user_id: UUID,
+    cost: int,
+    idempotency_key: str,
+    reason: str,
+    analysis_id: UUID,
+) -> Iterator[None]:
+    """Charge tokens for a step and give them back if the step fails."""
+    spend = charge_or_402(
+        token_service,
+        user_id=user_id,
+        cost=cost,
+        idempotency_key=idempotency_key,
+        reason=reason,
+        analysis_id=analysis_id,
+    )
+    try:
+        yield
+    except Exception:
+        # A repeated key was never charged, so refunding it would pay back an earlier success.
+        if spend.charged and spend.ledger_id is not None:
+            token_service.refund(
+                user_id=user_id,
+                debit_id=spend.ledger_id,
+                idempotency_key=f"refund:{idempotency_key}",
+                reason=f"{reason}_failed",
+            )
+        raise
 
 
 def _parse_iso(value: Any) -> datetime:
@@ -131,14 +165,7 @@ async def create_analysis(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> CreateAnalysisResponse:
-    if not idempotency_key or not idempotency_key.strip():
-        raise AppError(
-            400,
-            "MISSING_IDEMPOTENCY_KEY",
-            "Missing Idempotency-Key header.",
-            "Send a unique Idempotency-Key header and try again.",
-        )
-
+    key = require_idempotency_key(idempotency_key)
     enforce_rate_limit(request, "upload", str(user.id))
     settings = request.app.state.settings
     token_service: TokenService = request.app.state.token_service
@@ -176,6 +203,7 @@ async def create_analysis(
         content=raw_bytes,
         max_upload_mb=settings.MAX_UPLOAD_MB,
         max_rows=settings.MAX_ROWS,
+        file_size=file.size,
     )
     clean_result = clean_dataframe(
         df,
@@ -210,7 +238,7 @@ async def create_analysis(
         token_service.consume(
             user_id=user.id,
             cost=upload_cost,
-            idempotency_key=idempotency_key.strip(),
+            idempotency_key=key,
             reason="upload_and_clean",
             analysis_id=analysis_id,
         )
@@ -261,7 +289,7 @@ def _validate_ranges(ranges: list[TrainRangeItem]) -> None:
             )
 
 
-def _column_types_map(analysis: dict[str, Any]) -> dict[str, str]:
+def column_types_map(analysis: dict[str, Any]) -> dict[str, str]:
     return {str(c["name"]): str(c["type"]) for c in (analysis.get("columns") or [])}
 
 
@@ -277,7 +305,7 @@ def build_analysis_chart(
 
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
     df = load_analysis_dataframe(analysis, storage_service)
-    column_types = _column_types_map(analysis)
+    column_types = column_types_map(analysis)
 
     try:
         _, recommended, allowed = resolve_chart_rule(body.columns, column_types)
@@ -335,9 +363,10 @@ def train_analysis_model(
                 "Wait for the current training run to finish.",
             )
         analysis_repo.update_analysis(analysis_id, {"status": "failed"})
+        token_service.refund_stale_debit(user.id, analysis_id, "train_model")
 
     _validate_ranges(body.ranges)
-    column_types = _column_types_map(analysis)
+    column_types = column_types_map(analysis)
     if body.label in body.inputs:
         raise AppError(
             400,
@@ -355,20 +384,22 @@ def train_analysis_model(
             )
 
     df = load_analysis_dataframe(analysis, storage_service)
-    cost = get_training_cost(len(df))
-    spend = charge_or_402(
-        token_service,
-        user_id=user.id,
-        cost=cost,
-        idempotency_key=key,
-        reason="train_model",
-        analysis_id=analysis_id,
-    )
+    ranges_payload = [r.model_dump() for r in body.ranges]
 
-    with _TRAIN_LOCK:
+    with (
+        _TRAIN_LOCK,
+        charged_step(
+            token_service,
+            user_id=user.id,
+            cost=get_training_cost(len(df)),
+            idempotency_key=key,
+            reason="train_model",
+            analysis_id=analysis_id,
+        ),
+    ):
         analysis_repo.update_analysis(
             analysis_id,
-            {"status": "training", "training_started_at": now.isoformat()},
+            {"status": "training", "training_started_at": datetime.now(UTC).isoformat()},
         )
         try:
             result = train_model(
@@ -383,15 +414,35 @@ def train_analysis_model(
                 tree_max_depth=settings.TREE_MAX_DEPTH,
                 forest_max_trees=settings.FOREST_MAX_TREES,
             )
+            # Verify the analysis was not deleted or expired while training ran.
+            require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+
+            model_base = f"analyses/{user.id}/{analysis_id}/model"
+            json_bytes, npz_bytes = serialize_pipeline(result.pipeline)
+            storage_service.upload_bytes(f"{model_base}.json", json_bytes, "application/json")
+            storage_service.upload_bytes(f"{model_base}.npz", npz_bytes, "application/octet-stream")
+            metrics_payload = {
+                "cv_scores": result.cv_scores,
+                "test_metrics": result.test_metrics,
+                "actual_vs_predicted": result.actual_vs_predicted,
+                "warnings": result.warnings,
+            }
+            analysis_repo.update_analysis(
+                analysis_id,
+                {
+                    "status": "trained",
+                    "label": body.label,
+                    "inputs": body.inputs,
+                    "ranges": ranges_payload,
+                    "task": result.task,
+                    "model_name": result.best_model_name,
+                    "metrics": metrics_payload,
+                    "skipped_models": result.skipped_models,
+                    "model_path": model_base,
+                },
+            )
         except Exception as exc:
             analysis_repo.update_analysis(analysis_id, {"status": "failed"})
-            if spend.ledger_id is not None:
-                token_service.refund(
-                    user_id=user.id,
-                    debit_id=spend.ledger_id,
-                    idempotency_key=f"refund:{key}",
-                    reason="train_failed",
-                )
             if isinstance(exc, ValueError):
                 raise AppError(
                     400,
@@ -400,34 +451,6 @@ def train_analysis_model(
                     "Check your label and input columns and try again.",
                 ) from exc
             raise
-
-    # Verify the analysis was not deleted or expired while training ran.
-    require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
-
-    model_base = f"analyses/{user.id}/{analysis_id}/model"
-    json_bytes, npz_bytes = serialize_pipeline(result.pipeline)
-    storage_service.upload_bytes(f"{model_base}.json", json_bytes, "application/json")
-    storage_service.upload_bytes(f"{model_base}.npz", npz_bytes, "application/octet-stream")
-
-    metrics_payload = {
-        "cv_scores": result.cv_scores,
-        "test_metrics": result.test_metrics,
-    }
-    ranges_payload = [r.model_dump() for r in body.ranges]
-    analysis_repo.update_analysis(
-        analysis_id,
-        {
-            "status": "trained",
-            "label": body.label,
-            "inputs": body.inputs,
-            "ranges": ranges_payload,
-            "task": result.task,
-            "model_name": result.best_model_name,
-            "metrics": metrics_payload,
-            "skipped_models": result.skipped_models,
-            "model_path": model_base,
-        },
-    )
 
     if get_plan_limits(user.profile.plan, user.profile.premium_until).history_enabled and hasattr(
         request.app.state, "report_repo"
@@ -438,12 +461,11 @@ def train_analysis_model(
             cleaning_report=analysis.get("cleaning_report"),
             train_result=result,
         )
-        report_text = export_report(
+        report_text = render_report(
             f"FocusDA Report - {body.label}",
             insights,
-            cleaning_report=analysis.get("cleaning_report"),
+            cleaning_report=analysis.get("cleaning_report") or {},
             train_result=result,
-            fmt="markdown",
         )
         headline_key = "r2" if result.task == "regression" else "accuracy"
         headline_val = result.test_metrics.get(headline_key)
@@ -479,45 +501,3 @@ def get_analysis_results(
         "metrics": analysis.get("metrics"),
         "skipped_models": analysis.get("skipped_models") or [],
     }
-
-
-@router.post("/analyses/{analysis_id}/report")
-def generate_analysis_report(
-    request: Request,
-    analysis_id: UUID,
-    body: ReportRequest,
-    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
-) -> dict[str, Any]:
-    analysis_repo: AnalysisRepository = request.app.state.analysis_repo
-    storage_service: StorageService = request.app.state.storage_service
-    analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
-    df = load_analysis_dataframe(analysis, storage_service)
-    column_types = _column_types_map(analysis)
-
-    train_result: TrainResult | None = None
-    if analysis.get("status") == "trained" and analysis.get("metrics"):
-        metrics = analysis["metrics"]
-        train_result = TrainResult(
-            task=analysis["task"],
-            best_model_name=str(analysis["model_name"]),
-            cv_scores=metrics.get("cv_scores", {}),
-            test_metrics=metrics.get("test_metrics", {}),
-            skipped_models=list(analysis.get("skipped_models") or []),
-            pipeline=None,  # type: ignore[arg-type]
-            row_count=len(df),
-        )
-
-    insights = generate_insights(
-        df,
-        column_types,
-        cleaning_report=analysis.get("cleaning_report"),
-        train_result=train_result,
-    )
-    content = export_report(
-        body.title,
-        insights,
-        cleaning_report=analysis.get("cleaning_report"),
-        train_result=train_result,
-        fmt=body.format,
-    )
-    return {"title": body.title, "format": body.format, "content": content}

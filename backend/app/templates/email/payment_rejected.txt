@@ -1,4 +1,6 @@
 Payment request update
 
-We could not match your payment. Reason: ${reason}
-Please check the transaction ID and submit again.
+We could not match your payment. Please check the transaction ID and submit again.
+Reason: {{ reason }}
+
+Submit again: {{ site_url }}/plan

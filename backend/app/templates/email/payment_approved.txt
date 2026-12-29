@@ -1,4 +1,9 @@
 Your FocusDA Premium is active
 
-Your payment request was approved. Premium access is now active until ${premium_until}.
-You now have 300 tokens per 24 hours, 3 analyses per day, 24-hour data retention, and saved report history.
+Your payment was approved. Premium started on {{ start_date }} and is active until {{ premium_until }}.
+
+- {{ analyses }} analyses per 24 hours
+- Model kept for {{ retention_hours }} hours
+- Saved reports and history
+
+Open workspace: {{ site_url }}/workspace

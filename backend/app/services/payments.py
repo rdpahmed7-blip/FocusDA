@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -5,6 +6,15 @@ from uuid import UUID, uuid4
 import httpx
 
 from app.core.errors import AppError
+
+
+def already_reviewed_error() -> AppError:
+    return AppError(
+        409,
+        "ALREADY_REVIEWED",
+        "This payment request has already been reviewed.",
+        "Refresh the payments list.",
+    )
 
 
 class PaymentRepository(Protocol):
@@ -25,7 +35,7 @@ class PaymentRepository(Protocol):
 
     def list_all(self) -> list[dict[str, Any]]: ...
 
-    def update_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
+    def review_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class SupabasePaymentRepository:
@@ -126,18 +136,39 @@ class SupabasePaymentRepository:
         resp.raise_for_status()
         return list(resp.json())
 
-    def update_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]:
+    def review_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]:
         headers = {**self._headers, "Prefer": "return=representation"}
         resp = self._request(
             "PATCH",
             "/rest/v1/payment_requests",
             headers=headers,
-            params={"id": f"eq.{request_id}"},
+            params={"id": f"eq.{request_id}", "status": "eq.pending"},
             json_body=fields,
         )
         resp.raise_for_status()
         rows = resp.json()
-        return rows[0] if rows else fields
+        if not rows:
+            raise already_reviewed_error()
+        return rows[0]
+
+
+def list_flagged_requests(
+    repo: PaymentRepository,
+    price: int,
+    emails: dict[str, str],
+) -> list[dict[str, Any]]:
+    """List every request with the checks an admin needs before approving."""
+    rows = repo.list_all()
+    id_counts = Counter(row["transaction_id"] for row in rows)
+    return [
+        {
+            **row,
+            "email": emails.get(str(row["user_id"])),
+            "duplicate_transaction_id": id_counts[row["transaction_id"]] > 1,
+            "amount_mismatch": float(row["amount"]) != price,
+        }
+        for row in rows
+    ]
 
 
 def submit_payment_request(

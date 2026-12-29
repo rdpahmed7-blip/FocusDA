@@ -1,230 +1,128 @@
-import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import messages from "../../../../shared/content/messages.json";
-import plansConfig from "../../../../shared/config/plans.json";
-import { apiRequest, makeIdempotencyKey } from "../../api/client.js";
+import { useState } from "react";
+import { makeIdempotencyKey } from "../../api/client.js";
+import { Banner } from "../../components/ui/Banner.jsx";
+import { ButtonLink } from "../../components/ui/Button.jsx";
+import { DataTable } from "../../components/ui/DataTable.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Spinner } from "../../components/ui/Spinner.jsx";
+import { StatCard } from "../../components/ui/StatCard.jsx";
+import { TypeChip } from "../../components/ui/TypeChip.jsx";
+import { UploadBox } from "../../components/workspace/UploadBox.jsx";
+import { messages } from "../../content/site.js";
+import { useAction } from "../../hooks/useAction.js";
+import { useApi } from "../../hooks/useApi.js";
+import { useSlowWait } from "../../hooks/useSlowWait.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { useAuth } from "../../state/auth.jsx";
 import { StepTemplate } from "../../templates/page/StepTemplate.jsx";
+import { fillText, formatNumber, formatTimeLeft } from "../../utils/format.js";
+import { uploadFileError } from "../../utils/validation.js";
 
-const TYPE_LABELS = {
-  number: "Number",
-  category: "Category",
-  date: "Date",
-  free_text: "Not used",
-};
+const CLEANING_COUNTS = [
+  ["duplicates_removed", "Duplicate rows removed"],
+  ["missing_numbers_filled", "Missing numbers filled (median)"],
+  ["missing_categories_filled", "Missing categories filled"],
+  ["outliers_flagged", "Outliers flagged (IQR rule)"],
+  ["dates_left_empty", "Dates left empty"],
+];
 
-export function WorkspacePage() {
-  const navigate = useNavigate();
-  const fileInputRef = useRef(null);
-  const { session, me, refreshMe } = useAuth();
-  const { activeAnalysis, setActiveAnalysis } = useActiveAnalysis();
+const ATTRIBUTE_COLUMNS = [
+  { key: "name", label: "Column" },
+  { key: "type", label: "Type", render: ({ type }) => <TypeChip type={type} /> },
+];
 
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [waking, setWaking] = useState(false);
-  const [error, setError] = useState(null);
-
-  const retentionHours =
-    me?.plan === "premium"
-      ? plansConfig.plans.premium.retention_hours
-      : plansConfig.plans.free.retention_hours;
-
-  const handleFile = async (file) => {
-    if (!file) return;
-    setError(null);
-
-    const ext = file.name.toLowerCase().split(".").pop();
-    if (!["csv", "xlsx"].includes(ext)) {
-      setError({
-        message: messages.file_errors.WRONG_FORMAT.message,
-        fix: messages.file_errors.WRONG_FORMAT.fix,
-      });
-      return;
-    }
-
-    const maxBytes = plansConfig.limits.max_upload_mb * 1024 * 1024;
-    if (file.size > maxBytes) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      setError({
-        message: messages.file_errors.FILE_TOO_LARGE.message
-          .replace("{size_mb}", sizeMb)
-          .replace("{limit_mb}", String(plansConfig.limits.max_upload_mb)),
-        fix: messages.file_errors.FILE_TOO_LARGE.fix,
-      });
-      return;
-    }
-
-    setSelectedFile(file);
-    setUploading(true);
-    setWaking(false);
-    const wakeTimer = setTimeout(() => setWaking(true), 1000);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const result = await apiRequest("/api/v1/analyses", {
-        method: "POST",
-        accessToken: session?.access_token,
-        headers: { "Idempotency-Key": makeIdempotencyKey("upload") },
-        body: formData,
-      });
-      setActiveAnalysis(result);
-      if (session) {
-        await refreshMe(session);
+/** Gold banner once a free user has used the analysis of the last 24 hours. */
+function LimitBanner() {
+  const { me } = useAuth();
+  const { analyses_used: used, analyses_limit: limit, next_analysis_at: next } = me.usage;
+  const timeLeft = next && formatTimeLeft(next);
+  if (me.plan !== "free" || used < limit || !timeLeft) return null;
+  return (
+    <Banner
+      tone="warning"
+      fix={
+        <ButtonLink to="/plan" variant="gold">
+          Upgrade to Premium
+        </ButtonLink>
       }
-    } catch (err) {
-      setError({
-        message: err.message,
-        fix: err.fix || "",
-      });
-    } finally {
-      clearTimeout(wakeTimer);
-      setUploading(false);
-      setWaking(false);
+    >
+      {fillText(messages.status.FREE_LIMIT_REACHED, { time_left: timeLeft })}
+    </Banner>
+  );
+}
+
+function CleaningReport({ report }) {
+  return (
+    <section className="card">
+      <h2>Cleaning report</h2>
+      <div className="stat-grid">
+        {CLEANING_COUNTS.map(([key, label]) => (
+          <StatCard key={key} label={label} value={formatNumber(report[key])} />
+        ))}
+      </div>
+      <ButtonLink to="/workspace/dashboard">Continue to dashboard</ButtonLink>
+    </section>
+  );
+}
+
+function UploadStep() {
+  const { session, refreshMe } = useAuth();
+  const { analysis, addAnalysis } = useActiveAnalysis();
+  const request = useApi();
+  const { running, error, setError, run } = useAction();
+  const [file, setFile] = useState(analysis?.file ?? null);
+  const slow = useSlowWait(running);
+
+  const upload = (chosen) => {
+    setFile(chosen);
+    const problem = uploadFileError(chosen);
+    if (problem) {
+      setError(problem);
+      return;
     }
+    run(async () => {
+      const body = new FormData();
+      body.append("file", chosen);
+      const result = await request("/analyses", {
+        method: "POST",
+        headers: { "Idempotency-Key": makeIdempotencyKey("upload") },
+        body,
+      });
+      await refreshMe(session).catch(() => null);
+      addAnalysis({ ...result, file: { name: chosen.name, size: chosen.size } });
+    });
   };
 
-  const columns = activeAnalysis?.columns || [];
-  const report = activeAnalysis?.cleaning_report || null;
-
   return (
-    <StepTemplate
-      title="Upload & clean"
-      subtitle={messages.empty_states.workspace}
-    >
-      <div className="workspace-upload-grid">
-        <div
-          className={`dropzone ${dragging ? "dropzone-active" : ""}`}
-          role="region"
-          aria-label="File upload"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            handleFile(e.dataTransfer.files?.[0]);
-          }}
-        >
-          <p className="dropzone-title">Drop your CSV or Excel file here</p>
-          <p className="dropzone-hint">Maximum 10 MB and 50,000 rows</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.xlsx"
-            className="sr-only"
-            aria-label="Choose CSV or Excel file"
-            onChange={(e) => handleFile(e.target.files?.[0])}
+    <div className="stack">
+      {analysis ? null : <LimitBanner />}
+      <ErrorBanner error={error} />
+      <div className="two-columns">
+        <div>
+          <UploadBox file={file} busy={running} onFile={upload} />
+          {slow ? <Spinner label="Uploading and cleaning your file." /> : null}
+          <p className="helper-text">Your uploaded file is not stored.</p>
+        </div>
+        <section className="card">
+          <h2>Detected attributes</h2>
+          <DataTable
+            caption="Detected attributes"
+            columns={ATTRIBUTE_COLUMNS}
+            rows={analysis?.columns ?? []}
+            rowKey={({ name }) => name}
+            empty={messages.empty_states.workspace}
           />
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {uploading ? "Processing..." : "Browse files"}
-          </button>
-          {selectedFile ? (
-            <p className="dropzone-file">
-              Selected: <strong>{selectedFile.name}</strong> (
-              {(selectedFile.size / 1024).toFixed(1)} KB)
-            </p>
-          ) : null}
-        </div>
-
-        <div className="attributes-panel">
-          <h2 className="section-heading">Detected attributes</h2>
-          {columns.length === 0 ? (
-            <p className="muted-text">{messages.empty_states.workspace}</p>
-          ) : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Column</th>
-                    <th>Type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {columns.map((col) => (
-                    <tr key={col.name}>
-                      <td>{col.name}</td>
-                      <td>
-                        <span
-                          className={`chip ${
-                            col.type === "free_text" ? "chip-muted" : "chip-mint"
-                          }`}
-                        >
-                          {TYPE_LABELS[col.type] || col.type}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {waking ? (
-        <div className="banner banner-info" role="status">
-          {messages.status.SERVER_WAKING_UP}
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          <strong>{error.message}</strong>
-          {error.fix ? <div className="banner-fix">{error.fix}</div> : null}
-        </div>
-      ) : null}
-
-      {report ? (
-        <section className="cleaning-section" aria-label="Cleaning report">
-          <h2 className="section-heading">Cleaning report</h2>
-          <div className="cleaning-grid">
-            <div className="stat-card">
-              <span className="stat-label">Duplicate rows removed</span>
-              <strong className="stat-value">{report.duplicates_removed ?? 0}</strong>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Missing numbers filled (median)</span>
-              <strong className="stat-value">{report.numbers_filled ?? 0}</strong>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Missing categories filled</span>
-              <strong className="stat-value">{report.categories_filled ?? 0}</strong>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Outliers flagged (IQR rule)</span>
-              <strong className="stat-value">{report.outliers_flagged ?? 0}</strong>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Dates left empty</span>
-              <strong className="stat-value">{report.dates_left_empty ?? 0}</strong>
-            </div>
-          </div>
-
-          <div className="step-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate("/workspace/dashboard")}
-            >
-              Continue to dashboard
-            </button>
-          </div>
         </section>
-      ) : null}
+      </div>
+      {analysis ? <CleaningReport report={analysis.cleaning_report} /> : null}
+    </div>
+  );
+}
 
-      <p className="retention-note">
-        Your uploaded file is not stored. Your data will be deleted in {retentionHours} hours.
-      </p>
+export function WorkspacePage() {
+  return (
+    <StepTemplate title="Upload & clean" manual="upload-and-clean">
+      <UploadStep />
     </StepTemplate>
   );
 }

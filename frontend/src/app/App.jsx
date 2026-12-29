@@ -1,11 +1,7 @@
 import { RouterProvider } from "react-router-dom";
-import { AuthProvider } from "../state/auth.jsx";
+import { LoadingState } from "../components/ui/PageState.jsx";
 import { router } from "./router.jsx";
 
 export function App() {
-  return (
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>
-  );
+  return <RouterProvider router={router} fallbackElement={<LoadingState />} />;
 }

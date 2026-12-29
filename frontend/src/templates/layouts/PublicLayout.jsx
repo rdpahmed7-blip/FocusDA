@@ -1,25 +1,19 @@
-import { Link, Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { SiteHeader } from "../../components/layout/SiteHeader.jsx";
+import { SkipLink } from "../../components/layout/SkipLink.jsx";
+import { SiteFooter } from "../sections/SiteFooter.jsx";
 
 export function PublicLayout() {
+  const { pathname } = useLocation();
   return (
-    <div className="layout-shell">
-      <header className="topbar">
-        <Link className="topbar-brand" to="/">
-          FocusDA
-        </Link>
-        <nav className="topbar-nav" aria-label="Public navigation">
-          <Link to="/">Home</Link>
-          <Link to="/about-product">About</Link>
-          <Link to="/team">Team</Link>
-          <Link to="/manual">Manual</Link>
-          <Link to="/login">Log in</Link>
-          <Link to="/signup">Sign up</Link>
-        </nav>
-      </header>
-      <main className="main-container">
+    <div className="layout-shell public-layout">
+      <SkipLink />
+      <SiteHeader />
+      <main id="content" key={pathname} className="page-fade">
         <Outlet />
       </main>
-      <footer className="site-footer">FocusDA — From Hindsight to Foresight.</footer>
+      <SiteFooter />
+      <ScrollRestoration />
     </div>
   );
 }

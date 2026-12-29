@@ -1,276 +1,165 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import messages from "../../../../shared/content/messages.json";
-import { apiRequest, makeIdempotencyKey } from "../../api/client.js";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { makeIdempotencyKey } from "../../api/client.js";
+import { Button } from "../../components/ui/Button.jsx";
+import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { SelectField } from "../../components/ui/Field.jsx";
+import { ProgressBar } from "../../components/ui/ProgressBar.jsx";
+import { RangeEditor } from "../../components/workspace/RangeEditor.jsx";
+import { messages, plansConfig } from "../../content/site.js";
+import { useAction } from "../../hooks/useAction.js";
+import { useApi } from "../../hooks/useApi.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { useAuth } from "../../state/auth.jsx";
 import { StepTemplate } from "../../templates/page/StepTemplate.jsx";
+import { formatNumber } from "../../utils/format.js";
+import { rangesError } from "../../utils/validation.js";
 
-function hasOverlappingRanges(ranges) {
-  const valid = ranges
-    .filter((r) => r.label.trim() && (r.min !== "" || r.max !== ""))
-    .map((r) => ({
-      min: r.min === "" ? -Infinity : Number(r.min),
-      max: r.max === "" ? Infinity : Number(r.max),
-    }))
-    .sort((a, b) => a.min - b.min || a.max - b.max);
+const TASK_NAMES = {
+  regression: "Regression (number)",
+  classification: "Classification (category)",
+};
 
-  for (let i = 0; i < valid.length - 1; i += 1) {
-    if (valid[i].max > valid[i + 1].min) return true;
-  }
-  return false;
+const isTrainable = ({ type }) => type === "number" || type === "category";
+
+function detectTask({ type, unique_count: distinct }) {
+  const isClass =
+    type === "category" || distinct <= plansConfig.limits.classification_max_unique_numeric;
+  return isClass ? "classification" : "regression";
 }
 
-export function PredictSetupPage() {
+function rangeName({ min, max }) {
+  if (min === "") return `Up to ${formatNumber(max)}`;
+  if (max === "") return `From ${formatNumber(min)}`;
+  return `${formatNumber(min)}–${formatNumber(max)}`;
+}
+
+function toRangePayload(range) {
+  const bound = (value) => (value === "" ? null : Number(value));
+  return { label: rangeName(range), min: bound(range.min), max: bound(range.max) };
+}
+
+function InputChecklist({ columns, isChecked, onToggle }) {
+  return (
+    <fieldset className="checklist">
+      <legend>2. Which attributes should the model use?</legend>
+      {columns.map((column) => {
+        const usable = isTrainable(column);
+        return (
+          <label key={column.name} className="check-field">
+            <input
+              type="checkbox"
+              disabled={!usable}
+              checked={usable && isChecked(column.name)}
+              onChange={() => onToggle(column.name)}
+            />
+            <span>
+              {column.name}
+              {usable ? null : (
+                <span className="helper-text"> {messages.ui.dates_dashboard_only}</span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function PredictSetupStep() {
   const navigate = useNavigate();
   const { session, refreshMe } = useAuth();
-  const { activeAnalysis, hasData, updateActiveAnalysis, setTrainResults } = useActiveAnalysis();
+  const { analysis, updateAnalysis } = useActiveAnalysis();
+  const request = useApi();
+  const { running, error, run } = useAction();
 
-  const allCols = activeAnalysis?.columns || [];
-  const labelCandidates = allCols.filter((c) => c.type === "number" || c.type === "category");
-
-  const [label, setLabel] = useState(() => labelCandidates[labelCandidates.length - 1]?.name || "");
-  const [selectedInputs, setSelectedInputs] = useState(() =>
-    labelCandidates
-      .slice(0, -1)
-      .map((c) => c.name)
-  );
+  const candidates = analysis.columns.filter(isTrainable);
+  const [label, setLabel] = useState(analysis.label ?? "");
+  const [inputs, setInputs] = useState(analysis.inputs ?? candidates.map(({ name }) => name));
   const [ranges, setRanges] = useState([]);
-  const [training, setTraining] = useState(false);
-  const [error, setError] = useState(null);
 
-  const selectedLabelCol = labelCandidates.find((c) => c.name === label);
-  const taskType = useMemo(() => {
-    if (!selectedLabelCol) return "regression";
-    if (selectedLabelCol.type === "category") return "classification";
-    if (selectedLabelCol.unique_count !== undefined && selectedLabelCol.unique_count <= 10) {
-      return "classification";
-    }
-    return "regression";
-  }, [selectedLabelCol]);
+  const labelColumn = candidates.find(({ name }) => name === label);
+  const task = labelColumn && detectTask(labelColumn);
+  const chosenInputs = inputs.filter((name) => name !== label);
+  const filledRanges =
+    task === "regression" ? ranges.filter(({ min, max }) => min !== "" || max !== "") : [];
+  const rangeProblem = rangesError(filledRanges);
 
-  if (!hasData) {
-    return (
-      <StepTemplate title="Predict setup" subtitle={messages.ui.step_locked}>
-        <div className="banner banner-warn" role="alert">
-          {messages.ui.step_locked}. <Link to="/workspace">Go to Upload & clean</Link>
-        </div>
-      </StepTemplate>
+  const toggleInput = (name) =>
+    setInputs((current) =>
+      current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
     );
-  }
 
-  const overlapError = taskType === "regression" && hasOverlappingRanges(ranges);
-
-  const handleLabelChange = (nextLabel) => {
-    setLabel(nextLabel);
-    setSelectedInputs((prev) => prev.filter((c) => c !== nextLabel));
-  };
-
-  const toggleInput = (colName) => {
-    setSelectedInputs((prev) =>
-      prev.includes(colName) ? prev.filter((c) => c !== colName) : [...prev, colName]
-    );
-  };
-
-  const handleTrain = async (e) => {
-    e.preventDefault();
-    if (overlapError || selectedInputs.length === 0) return;
-
-    setTraining(true);
-    setError(null);
-    const cleanedRanges =
-      taskType === "regression"
-        ? ranges
-            .filter((r) => r.label.trim())
-            .map((r) => ({
-              label: r.label.trim(),
-              min: r.min === "" ? null : Number(r.min),
-              max: r.max === "" ? null : Number(r.max),
-            }))
-        : [];
-
-    try {
-      const res = await apiRequest(`/api/v1/analyses/${activeAnalysis.id}/train`, {
-        method: "POST",
-        accessToken: session?.access_token,
-        headers: { "Idempotency-Key": makeIdempotencyKey("train") },
-        body: {
-          label,
-          inputs: selectedInputs,
-          ranges: cleanedRanges,
-        },
-      });
-      updateActiveAnalysis({
-        status: "trained",
+  const train = (event) => {
+    event.preventDefault();
+    run(async () => {
+      const setup = {
         label,
-        inputs: selectedInputs,
-        ranges: cleanedRanges,
-        task: res.task,
-        model_name: res.model_name,
-        metrics: res.metrics,
-        skipped_models: res.skipped_models,
+        inputs: chosenInputs,
+        ranges: filledRanges.map(toRangePayload),
+      };
+      const result = await request(`/analyses/${analysis.id}/train`, {
+        method: "POST",
+        headers: { "Idempotency-Key": makeIdempotencyKey("train") },
+        body: setup,
       });
-      setTrainResults(res);
-      if (session) {
-        await refreshMe(session);
-      }
+      updateAnalysis(analysis.id, { ...setup, ...result });
+      await refreshMe(session).catch(() => null);
       navigate("/workspace/results");
-    } catch (err) {
-      setError({ message: err.message, fix: err.fix || "" });
-    } finally {
-      setTraining(false);
-    }
+    });
   };
 
   return (
-    <StepTemplate
-      title="Predict setup"
-      subtitle="Choose what to predict and which attributes the model should use."
-    >
-      <form onSubmit={handleTrain} className="predict-setup-grid">
-        <div>
-          <div className="field-group">
-            <label htmlFor="label-select" className="field-label">
-              1. What do you want to predict? (Label)
-            </label>
-            <select
-              id="label-select"
-              className="field-input"
-              value={label}
-              onChange={(e) => handleLabelChange(e.target.value)}
-            >
-              {labelCandidates.map((col) => (
-                <option key={col.name} value={col.name}>
-                  {col.name} ({col.type})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <fieldset className="input-checklist">
-            <legend className="field-label">2. Which attributes should the model use?</legend>
-            {allCols
-              .filter((c) => c.name !== label && c.type !== "free_text")
-              .map((col) => {
-                const isDate = col.type === "date";
-                return (
-                  <label
-                    key={col.name}
-                    className={`checkbox-label ${isDate ? "checkbox-disabled" : ""}`}
-                  >
-                    <input
-                      type="checkbox"
-                      disabled={isDate}
-                      checked={!isDate && selectedInputs.includes(col.name)}
-                      onChange={() => toggleInput(col.name)}
-                    />
-                    <span>{col.name}</span>
-                    {isDate ? (
-                      <span className="muted-text">{messages.ui.dates_dashboard_only}</span>
-                    ) : null}
-                  </label>
-                );
-              })}
-          </fieldset>
-        </div>
-
-        <div>
-          <div className="task-badge-row">
-            <span className="field-label">Task detected:</span>
-            <span className="chip chip-mint">
-              {taskType === "classification"
-                ? "Classification (category)"
-                : "Regression (number)"}
-            </span>
-          </div>
-
-          {taskType === "regression" ? (
-            <section className="ranges-section" aria-label="Value ranges">
-              <h2 className="section-heading">Value ranges (optional)</h2>
-              {ranges.map((r, idx) => (
-                <div key={idx} className="range-row">
-                  <input
-                    type="text"
-                    className="field-input"
-                    aria-label={`Range ${idx + 1} label`}
-                    placeholder="Label"
-                    value={r.label}
-                    onChange={(e) =>
-                      setRanges((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
-                      )
-                    }
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    className="field-input"
-                    aria-label={`Range ${idx + 1} from`}
-                    placeholder="From"
-                    value={r.min}
-                    onChange={(e) =>
-                      setRanges((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, min: e.target.value } : item))
-                      )
-                    }
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    className="field-input"
-                    aria-label={`Range ${idx + 1} to`}
-                    placeholder="To"
-                    value={r.max}
-                    onChange={(e) =>
-                      setRanges((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, max: e.target.value } : item))
-                      )
-                    }
-                  />
-                </div>
-              ))}
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setRanges((prev) => [...prev, { label: "", min: "", max: "" }])}
-              >
-                + Add range
-              </button>
-              {overlapError ? (
-                <div className="banner banner-error" role="alert">
-                  {messages.ui.ranges_overlap}
-                </div>
-              ) : null}
-            </section>
+    <form className="stack" onSubmit={train}>
+      <div className="two-columns">
+        <section className="card">
+          <h2>1. What do you want to predict?</h2>
+          <SelectField
+            label="Label (output)"
+            placeholder="Choose a column"
+            options={candidates.map(({ name }) => ({ value: name, label: name }))}
+            value={label}
+            required
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          <InputChecklist
+            columns={analysis.columns.filter(
+              ({ name, type }) => name !== label && type !== "free_text"
+            )}
+            isChecked={(name) => inputs.includes(name)}
+            onToggle={toggleInput}
+          />
+        </section>
+        <section className="card">
+          <p className="task-badge" role="status">
+            Task detected
+            {task ? <span className="chip chip-mint">{TASK_NAMES[task]}</span> : null}
+          </p>
+          {task === "regression" ? (
+            <RangeEditor ranges={ranges} error={rangeProblem} onChange={setRanges} />
           ) : null}
-        </div>
+        </section>
+      </div>
+      <ErrorBanner error={error} />
+      {running ? <ProgressBar label={messages.status.TRAINING} /> : null}
+      <div className="button-row">
+        <Button
+          type="submit"
+          loading={running}
+          disabled={!label || chosenInputs.length === 0 || Boolean(rangeProblem)}
+        >
+          Train model
+        </Button>
+        <span className="helper-text">Usually under a minute</span>
+      </div>
+    </form>
+  );
+}
 
-        <div className="predict-submit-row">
-          {training ? (
-            <div className="banner banner-info" role="status">
-              <p>{messages.status.TRAINING}</p>
-              <div className="progress-track">
-                <div className="progress-fill progress-indeterminate" />
-              </div>
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="banner banner-error" role="alert">
-              <strong>{error.message}</strong>
-              {error.fix ? <div className="banner-fix">{error.fix}</div> : null}
-            </div>
-          ) : null}
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={training || overlapError || selectedInputs.length === 0 || !label}
-          >
-            {training ? "Training..." : "Train model"}
-          </button>
-        </div>
-      </form>
+export function PredictSetupPage() {
+  return (
+    <StepTemplate title="Predict setup" manual="predict-setup" needs="hasData">
+      <PredictSetupStep />
     </StepTemplate>
   );
 }

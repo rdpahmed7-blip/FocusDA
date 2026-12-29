@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -20,11 +20,6 @@ class TrainRequest(BaseModel):
     label: str
     inputs: list[str]
     ranges: list[TrainRangeItem] = Field(default_factory=list)
-
-
-class ReportRequest(BaseModel):
-    title: str = "FocusDA Analysis Report"
-    format: Literal["markdown", "html", "json"] = "markdown"
 
 
 class PredictSingleRequest(BaseModel):

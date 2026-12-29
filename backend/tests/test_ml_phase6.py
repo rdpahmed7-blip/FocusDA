@@ -3,8 +3,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import (
-    GradientBoostingClassifier,
-    GradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
 )
@@ -15,7 +13,6 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from app.ml.metrics import accuracy_score, r2_score
 from app.ml.models import (
     DecisionTreeModel,
-    GradientBoostingModel,
     KNNModel,
     LinearRegressionModel,
     LogisticRegressionModel,
@@ -23,7 +20,7 @@ from app.ml.models import (
 )
 from app.ml.persist import load_pipeline, save_pipeline
 from app.ml.preprocess import Pipeline, Scaler
-from app.ml.trainer import detect_task, train_model
+from app.ml.trainer import detect_task, quality_warnings, train_model
 
 
 def _make_regression_data(
@@ -178,48 +175,6 @@ def test_knn_matches_sklearn_and_persists(tmp_path: Path) -> None:
     _assert_pipeline_roundtrip(tmp_path, KNNModel(task="classification", k=5), Xc[:160], yc[:160])
 
 
-def test_gradient_boosting_accuracy_reproducibility_and_persist(tmp_path: Path) -> None:
-    Xr, yr = _make_regression_data(300)
-    gb1 = GradientBoostingModel(task="regression", n_estimators=60, seed=42).fit(Xr[:240], yr[:240])
-    gb2 = GradientBoostingModel(task="regression", n_estimators=60, seed=42).fit(Xr[:240], yr[:240])
-    np.testing.assert_array_equal(gb1.predict(Xr[240:]), gb2.predict(Xr[240:]))
-
-    sk_gbr = GradientBoostingRegressor(n_estimators=60, max_depth=3, random_state=42).fit(
-        Xr[:240], yr[:240]
-    )
-    assert r2_score(yr[240:], gb1.predict(Xr[240:])) > 0.85
-    assert (
-        abs(
-            r2_score(yr[240:], gb1.predict(Xr[240:])) - r2_score(yr[240:], sk_gbr.predict(Xr[240:]))
-        )
-        <= 0.05
-    )
-
-    # Binary and multiclass classification
-    for n_cls in (2, 3):
-        Xc, yc = _make_classification_data(300, n_classes=n_cls)
-        gbc = GradientBoostingModel(
-            task="classification", n_estimators=100, learning_rate=0.2, seed=42
-        ).fit(Xc[:240], yc[:240])
-        sk_gbc = GradientBoostingClassifier(
-            n_estimators=100, learning_rate=0.1, max_depth=3, random_state=42
-        ).fit(Xc[:240], yc[:240])
-        assert accuracy_score(yc[240:], gbc.predict(Xc[240:])) > 0.80
-        assert (
-            abs(
-                accuracy_score(yc[240:], gbc.predict(Xc[240:]))
-                - accuracy_score(yc[240:], sk_gbc.predict(Xc[240:]))
-            )
-            <= 0.05
-        )
-    _assert_pipeline_roundtrip(
-        tmp_path,
-        GradientBoostingModel(task="classification", n_estimators=20, seed=42),
-        Xc[:240],
-        yc[:240],
-    )
-
-
 def test_trainer_regression_and_classification_end_to_end(tmp_path: Path) -> None:
     rng = np.random.default_rng(42)
     n = 150
@@ -253,7 +208,7 @@ def test_trainer_regression_and_classification_end_to_end(tmp_path: Path) -> Non
     )
     assert res1.task == "regression"
     assert res1.row_count == n - 1
-    assert set(res1.cv_scores.keys()) == {"linear", "tree", "knn", "forest", "gradient_boosting"}
+    assert set(res1.cv_scores.keys()) == {"linear", "tree", "knn", "forest"}
     assert res1.cv_scores == res2.cv_scores
     assert res1.test_metrics["r2"] > 0.90
 
@@ -278,13 +233,7 @@ def test_trainer_regression_and_classification_end_to_end(tmp_path: Path) -> Non
     )
     assert res_cls.task == "classification"
     assert res_cls.test_metrics["accuracy"] > 0.85
-    assert set(res_cls.cv_scores.keys()) == {
-        "logistic",
-        "tree",
-        "knn",
-        "forest",
-        "gradient_boosting",
-    }
+    assert set(res_cls.cv_scores.keys()) == {"logistic", "tree", "knn", "forest"}
 
     # Time budget early stop leaves remaining models in skipped_models
     res_budget = train_model(
@@ -298,3 +247,17 @@ def test_trainer_regression_and_classification_end_to_end(tmp_path: Path) -> Non
     )
     assert len(res_budget.cv_scores) >= 1
     assert len(res_budget.skipped_models) >= 1
+
+
+def test_trainer_survives_category_seen_in_one_fold_only() -> None:
+    rng = np.random.default_rng(42)
+    x = rng.normal(10.0, 2.0, size=80)
+    city = np.array(["Lahore", "Karachi"] * 40, dtype=object)
+    city[7] = "Quetta"
+    df = pd.DataFrame({"x": x, "city": city, "y": 2.0 * x})
+    result = train_model(
+        df, "y", ["x", "city"], {"x": "number", "city": "category", "y": "number"}, seed=42
+    )
+    assert result.test_metrics["r2"] > 0.8
+    assert result.warnings == quality_warnings("regression", df["y"].to_numpy())
+    assert result.actual_vs_predicted

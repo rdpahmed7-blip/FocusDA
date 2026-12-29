@@ -1,7 +1,6 @@
-<!DOCTYPE html>
-<html>
-<body>
-  <h1>Welcome to FocusDA Admin</h1>
-  <p>An administrator account has been created for you. Sign in and change your temporary password immediately.</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block heading %}Welcome to FocusDA Admin{% endblock %}
+{% block content %}
+<p>An administrator account has been created for you. You will receive the initial password in person or by phone. Change it when you first sign in.</p>
+<p><a href="{{ site_url }}/admin/login" style="display:inline-block;padding:10px 20px;background:#4A7F78;color:#FFFFFF;border-radius:8px;text-decoration:none;font-weight:600;">Log in</a></p>
+{% endblock %}

@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pandas as pd
 
+RUPEE_PREFIXES = ("rs", "pkr")
 TRANSLATE_TABLE = str.maketrans("", "", ", \t")
 NUMERIC_RATIO_THRESHOLD = 0.8
 DATE_RATIO_THRESHOLD = 0.8
@@ -43,6 +44,18 @@ def parse_amount_series(series: pd.Series) -> pd.Series:
     uniques = pd.unique(series.to_numpy())
     mapping = {val: parse_amount_value(val) for val in uniques}
     return series.map(mapping).astype(float)
+
+
+def is_rupee_column(series: pd.Series) -> bool:
+    """Tell whether most filled cells are written as rupee amounts, such as 'Rs. 12,000'."""
+    if pd.api.types.is_numeric_dtype(series):
+        return False
+    codes, uniques = pd.factorize(series, use_na_sentinel=True)
+    filled = codes[codes >= 0]
+    if not len(filled):
+        return False
+    marked = np.array([str(u).strip().lower().startswith(RUPEE_PREFIXES) for u in uniques])
+    return bool(marked[filled].sum() * 2 > len(filled))
 
 
 def detect_column_types(

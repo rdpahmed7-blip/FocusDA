@@ -153,6 +153,9 @@ class _FakeTokenService:
             resets_at=self.resets_at,
         )
 
+    def refund_stale_debit(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
     def grant_tokens(
         self,
         user_id: UUID,
@@ -290,7 +293,7 @@ class _FakePaymentRepo:
     def list_all(self) -> list[dict[str, Any]]:
         return list(self.rows.values())
 
-    def update_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]:
+    def review_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]:
         row = self.rows[str(request_id)]
         row.update(fields)
         return row
@@ -342,7 +345,10 @@ class _FakeAdminRepo:
     def get_user_email(self, user_id: UUID) -> str | None:
         return self.emails.get(str(user_id))
 
-    def get_analytics_summary(self) -> dict[str, Any]:
+    def list_user_emails(self) -> dict[str, str]:
+        return dict(self.emails)
+
+    def get_analytics_summary(self, timezone: str) -> dict[str, Any]:
         return {"total_users": len(self.profiles), "premium_users": 0, "suspended_users": 0}
 
 
@@ -363,6 +369,15 @@ class _FakeOutboxRepo:
         }
         self.rows[idempotency_key] = row
         return row
+
+    def list_due(self, now: datetime) -> list[dict[str, Any]]:
+        return [
+            row
+            for row in self.rows.values()
+            if row["status"] == "pending"
+            and row["attempts"] > 0
+            and datetime.fromisoformat(row["next_attempt_at"]) <= now
+        ]
 
     def mark_sent(self, outbox_id: str, provider_message_id: str | None) -> None:
         for row in self.rows.values():
@@ -407,12 +422,6 @@ class _FakeReportRepo:
 
     def list_reports(self, user_id: UUID) -> list[dict[str, Any]]:
         return [r for r in self.reports if r["user_id"] == str(user_id)]
-
-    def get_report(self, report_id: UUID, user_id: UUID) -> dict[str, Any] | None:
-        for r in self.reports:
-            if r["id"] == str(report_id) and r["user_id"] == str(user_id):
-                return r
-        return None
 
 
 def _build_client(
@@ -568,18 +577,10 @@ def test_csv_lookup_upload_and_formula_what_if_pipeline() -> None:
     assert train_resp.status_code == 200
     assert train_resp.json()["status"] == "trained"
 
-    # Results & Report endpoints
+    # Results endpoint
     res_resp = client.get(f"/api/v1/analyses/{aid}/results", headers={"Authorization": "Bearer t"})
     assert res_resp.status_code == 200
     assert res_resp.json()["status"] == "trained"
-
-    rep_resp = client.post(
-        f"/api/v1/analyses/{aid}/report",
-        headers={"Authorization": "Bearer t"},
-        json={"title": "Q4 Report", "format": "markdown"},
-    )
-    assert rep_resp.status_code == 200
-    assert "# Q4 Report" in rep_resp.json()["content"]
 
     # CSV lookup upload
     lookup_csv = b"tier,multiplier\nGold,2\nSilver,1.5\n"
@@ -729,3 +730,85 @@ def test_history_premium_gate_and_payment_duplicate_rules() -> None:
     prem_hist = prem_client.get("/api/v1/history", headers={"Authorization": "Bearer t"})
     assert prem_hist.status_code == 200
     assert len(prem_hist.json()) == 1
+
+
+def test_lapsed_premium_keeps_reading_saved_reports() -> None:
+    client, uid, deps = _build_client(
+        plan="premium", premium_until=datetime.now(UTC) - timedelta(days=1)
+    )
+    saved = deps["report_repo"].create_report(
+        user_id=uid,
+        label="revenue",
+        task="regression",
+        headline_metric={"r2": 0.91},
+        report_text="Report",
+    )
+    headers = {"Authorization": "Bearer t"}
+    assert len(client.get("/api/v1/history", headers=headers).json()) == 1
+    detail = client.get(f"/api/v1/history/{saved['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["report_text"] == "Report"
+    assert client.get(f"/api/v1/history/{uuid4()}", headers=headers).status_code == 404
+
+
+def test_admin_payment_checks_and_user_emails() -> None:
+    client, uid, deps = _build_client(role="admin", aal="aal2")
+    repo = deps["payment_repo"]
+    repo.create_request(user_id=uid, name="A", amount=2999, transaction_id="TX-1")
+    repo.create_request(user_id=uuid4(), name="B", amount=2999, transaction_id="TX-1")
+    repo.create_request(user_id=uid, name="A", amount=1000, transaction_id="TX-2")
+    headers = {"Authorization": "Bearer t"}
+    rows = client.get("/api/v1/admin/payments", headers=headers).json()
+    assert [r["duplicate_transaction_id"] for r in rows] == [True, True, False]
+    assert [r["amount_mismatch"] for r in rows] == [False, False, True]
+    assert rows[0]["email"] == "target@example.com"
+    assert rows[1]["email"] is None
+    users = client.get("/api/v1/admin/users", headers=headers).json()
+    assert users[0]["email"] == "target@example.com"
+
+
+def test_renewal_extends_from_the_current_end_date() -> None:
+    ends = datetime.now(UTC) + timedelta(days=10)
+    client, uid, deps = _build_client(role="admin", aal="aal2", plan="premium", premium_until=ends)
+    payment = deps["payment_repo"].create_request(
+        user_id=uid, name="A", amount=2999, transaction_id="TX-R"
+    )
+    path = f"/api/v1/admin/payments/{payment['id']}/approve"
+    headers = {"Authorization": "Bearer t"}
+    assert client.post(path, headers=headers).status_code == 200
+    extended = datetime.fromisoformat(deps["admin_repo"].profiles[str(uid)]["premium_until"])
+    assert extended == ends + timedelta(days=30)
+    repeat = client.post(path, headers=headers)
+    assert repeat.status_code == 409
+    assert repeat.json()["code"] == "ALREADY_REVIEWED"
+
+
+def test_bad_prediction_input_is_refunded_and_explained() -> None:
+    client, uid, deps = _build_client()
+    aid = _seed_analysis(deps, uid)
+    headers = {"Authorization": "Bearer t"}
+    client.post(
+        f"/api/v1/analyses/{aid}/train",
+        headers={**headers, "Idempotency-Key": "train"},
+        json={"label": "revenue", "inputs": ["region", "spend"]},
+    )
+    resp = client.post(
+        f"/api/v1/analyses/{aid}/predict",
+        headers={**headers, "Idempotency-Key": "bad"},
+        json={"values": {"region": "North", "spend": "abc"}},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "INVALID_PREDICTION_INPUT"
+    assert len(deps["token_service"].refunded) == 1
+
+
+def test_oversized_upload_reports_real_size() -> None:
+    client, _, _ = _build_client()
+    resp = client.post(
+        "/api/v1/analyses",
+        headers={"Authorization": "Bearer t", "Idempotency-Key": "big"},
+        files={"file": ("data.csv", io.BytesIO(b"a,b\n" + b"1,2\n" * 3_250_000), "text/csv")},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "FILE_TOO_LARGE"
+    assert "12.4" in resp.json()["message"]

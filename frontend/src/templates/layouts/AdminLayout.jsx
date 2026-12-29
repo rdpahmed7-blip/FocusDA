@@ -1,24 +1,27 @@
-import { Link, Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration } from "react-router-dom";
+import { ADMIN_LINKS } from "../../app/navigation.js";
+import { SideNav } from "../../components/layout/SideNav.jsx";
+import { SkipLink } from "../../components/layout/SkipLink.jsx";
+import { TopBar } from "../../components/layout/TopBar.jsx";
+import { plansConfig } from "../../content/site.js";
+import { useIdleSignOut } from "../../hooks/useIdleSignOut.js";
+import { useAuth } from "../../state/auth.jsx";
 
 export function AdminLayout() {
+  const { signOut } = useAuth();
+  useIdleSignOut(plansConfig.limits.admin_idle_timeout_minutes, signOut);
+
   return (
     <div className="layout-shell">
-      <header className="topbar">
-        <Link className="topbar-brand" to="/admin/payments">
-          FocusDA Admin
-        </Link>
-      </header>
+      <SkipLink />
+      <TopBar home="/admin/payments" links={[]} />
       <div className="admin-body">
-        <nav className="admin-sidebar" aria-label="Admin navigation">
-          <Link to="/admin/payments">Payments</Link>
-          <Link to="/admin/users">Users</Link>
-          <Link to="/admin/analytics">Analytics</Link>
-          <Link to="/admin/audit">Audit log</Link>
-        </nav>
-        <main className="main-container">
+        <SideNav title="Admin" links={ADMIN_LINKS} />
+        <main id="content" className="app-content">
           <Outlet />
         </main>
       </div>
+      <ScrollRestoration />
     </div>
   );
 }

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.core.errors import AppError
 from app.services.tokens import TokenService
@@ -32,7 +33,8 @@ end $$;
 create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key,
-  email text
+  email text,
+  raw_user_meta_data jsonb
 );
 create or replace function auth.uid()
 returns uuid
@@ -165,8 +167,8 @@ def _create_user(
             (user_id, f"{user_id}@example.com"),
         )
         cur.execute(
-            "insert into profiles (id, plan, premium_until, status) values (%s, %s, %s, %s)",
-            (user_id, plan, premium_until, status),
+            "update profiles set plan = %s, premium_until = %s, status = %s where id = %s",
+            (plan, premium_until, status, user_id),
         )
     return user_id
 
@@ -204,6 +206,60 @@ def test_rls_enabled_and_private_bucket_configured(pg_dsn: str) -> None:
         bucket = cur.fetchone()
         assert bucket is not None
         assert bucket["public"] is False
+
+
+def test_signup_creates_profile_without_trusting_metadata(pg_dsn: str) -> None:
+    user_id = uuid4()
+    metadata = {
+        "name": "Aisha Khan",
+        "phone": "0300 1234567",
+        "organization": "KU",
+        "job_role": "Analyst",
+        "role": "admin",
+        "plan": "premium",
+    }
+    with (
+        psycopg.connect(pg_dsn, row_factory=dict_row, autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute(
+            "insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
+            (user_id, f"{user_id}@example.com", Jsonb(metadata)),
+        )
+        cur.execute("select * from profiles where id = %s", (user_id,))
+        profile = cur.fetchone()
+    assert profile["name"] == "Aisha Khan"
+    assert profile["job_role"] == "Analyst"
+    assert (profile["role"], profile["plan"], profile["status"]) == ("user", "free", "active")
+
+
+def test_admin_analytics_counts_activity_and_revenue(pg_dsn: str) -> None:
+    user_id = _create_user(pg_dsn)
+    with (
+        psycopg.connect(pg_dsn, row_factory=dict_row, autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute("select admin_analytics() as summary")
+        before = cur.fetchone()["summary"]
+        cur.execute(
+            "insert into analyses (user_id, status, expires_at) values (%s, 'ready', now())",
+            (user_id,),
+        )
+        cur.execute(
+            """
+            insert into payment_requests
+              (user_id, name, amount, transaction_id, status, reviewed_at)
+            values (%s, 'Aisha', 2999, 'TX-PG', 'approved', now())
+            """,
+            (user_id,),
+        )
+        cur.execute("select admin_analytics() as summary")
+        after = cur.fetchone()["summary"]
+    assert after["active_users"] == before["active_users"] + 1
+    assert len(after["analyses_per_day"]) == 30
+    assert after["analyses_per_day"][-1]["count"] == before["analyses_per_day"][-1]["count"] + 1
+    assert len(after["monthly_revenue"]) == 12
+    assert after["monthly_revenue"][-1]["amount"] - before["monthly_revenue"][-1]["amount"] == 2999
 
 
 def test_two_parallel_spends_cannot_overspend(pg_dsn: str) -> None:
@@ -347,3 +403,23 @@ def test_premium_lapsed_and_old_refund_window(pg_dsn: str) -> None:
             (old_user, old_debit_id, now - timedelta(hours=1)),
         )
     assert service.get_balance(old_user).tokens_left == 40
+
+
+def test_only_the_backend_role_can_use_the_tables(pg_dsn: str) -> None:
+    with (
+        psycopg.connect(pg_dsn, row_factory=dict_row, autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute(
+            """
+            select tablename,
+              bool_and(has_table_privilege('service_role', tablename, privilege)) as backend,
+              bool_or(has_table_privilege('anon', tablename, privilege)) as visitor
+            from pg_tables, unnest(array['select', 'insert', 'update', 'delete']) as privilege
+            where schemaname = 'public'
+            group by tablename
+            """
+        )
+        rows = cur.fetchall()
+    assert len(rows) == 8
+    assert all(row["backend"] and not row["visitor"] for row in rows)

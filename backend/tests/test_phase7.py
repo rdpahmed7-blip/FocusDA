@@ -1,4 +1,3 @@
-import json
 import time
 
 import numpy as np
@@ -18,7 +17,7 @@ from app.ml.formulas import (
 )
 from app.ml.insights import generate_insights
 from app.ml.trainer import train_model
-from app.services.reports import export_report
+from app.services.reports import render_report
 
 
 def test_formula_blocks_division_by_zero_and_bad_syntax() -> None:
@@ -155,7 +154,7 @@ def test_charts_match_chart_types_json_and_grouping_rules() -> None:
     np.testing.assert_allclose(y_sums, np.array([100.0, 100.0]))
 
 
-def test_insights_grounded_in_data_and_reports_export_cleanly() -> None:
+def test_insights_grounded_in_data_and_report_text_is_complete() -> None:
     rng = np.random.default_rng(42)
     n = 120
     x1 = rng.normal(50.0, 10.0, size=n)
@@ -181,32 +180,39 @@ def test_insights_grounded_in_data_and_reports_export_cleanly() -> None:
     corr_item = next(i for i in insights if i["category"] == "correlation")
     assert corr_item["evidence"]["pearson_r"] > 0.9
 
-    md = export_report(
-        "Sales <Report>",
-        insights,
-        cleaning_report=cleaning_report,
-        train_result=train_res,
-        fmt="markdown",
+    text = render_report(
+        "Sales <Report>", insights, cleaning_report=cleaning_report, train_result=train_res
     )
-    assert "# Sales <Report>" in md
-    assert "Best Model" in md
+    assert text.startswith("Sales <Report>\n==============")
+    assert "Duplicate rows removed: 2" in text
+    assert "R-squared:" in text
+    assert insights[0]["title"] in text
 
-    html_doc = export_report(
-        "Sales <script>alert(1)</script>",
-        insights,
-        cleaning_report=cleaning_report,
-        train_result=train_res,
-        fmt="html",
-    )
-    assert "<script>" not in html_doc
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_doc
 
-    json_doc = export_report(
-        "Sales Report",
-        insights,
-        cleaning_report=cleaning_report,
-        train_result=train_res,
-        fmt="json",
+def test_chart_titles_axes_and_sort() -> None:
+    df = pd.DataFrame(
+        {
+            "region": ["North", "South", "North", "East"],
+            "sales": [10.0, 5.0, 10.0, 1.0],
+            "day": pd.to_datetime(["2026-01-01", "2026-01-15", "2026-02-01", "2026-02-03"]),
+        }
     )
-    parsed = json.loads(json_doc)
-    assert parsed["model"]["best_model_name"] == train_res.best_model_name
+    types = {"region": "category", "sales": "number", "day": "date"}
+    spec = build_chart_spec(df, ["region", "sales"], types, options={"sort": "asc"})
+    assert (spec["title"], spec["x_title"], spec["y_title"]) == (
+        "sales by region",
+        "region",
+        "sales",
+    )
+    assert spec["traces"][0]["labels"] == ["East", "South", "North"]
+
+    dated = build_chart_spec(df, ["day", "sales"], types, options={"granularity": "month"})
+    assert dated["title"] == "sales by month"
+    assert dated["x_title"] == "day (by month)"
+    assert dated["traces"][0] == {
+        "type": "line",
+        "x": ["2026-01", "2026-02"],
+        "y": [15.0, 11.0],
+    }
+    with pytest.raises(ValueError):
+        build_chart_spec(df, ["region", "sales"], types, options={"sort": "random"})

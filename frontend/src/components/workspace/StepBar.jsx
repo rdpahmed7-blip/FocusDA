@@ -1,66 +1,57 @@
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import messages from "../../../../shared/content/messages.json";
+import { WORKSPACE_STEPS } from "../../app/navigation.js";
+import { messages } from "../../content/site.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
+import { Icon } from "../ui/Icon.jsx";
+import { Toast } from "../ui/Toast.jsx";
 
-const STEPS = [
-  { num: 1, path: "/workspace", label: "Upload & clean" },
-  { num: 2, path: "/workspace/dashboard", label: "Dashboard" },
-  { num: 3, path: "/workspace/predict", label: "Predict setup" },
-  { num: 4, path: "/workspace/results", label: "Results" },
-  { num: 5, path: "/workspace/predictions", label: "Predictions" },
-];
+function stepState(step, index, currentIndex, analysis) {
+  if (index === currentIndex) return "current";
+  if (step.needs && !analysis[step.needs]) return "locked";
+  return index < currentIndex || analysis[step.completeWhen] ? "done" : "open";
+}
 
 export function StepBar() {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { hasData, isTrained } = useActiveAnalysis();
+  const analysis = useActiveAnalysis();
+  const [notice, setNotice] = useState("");
 
-  const isUnlocked = (stepNum) => {
-    if (stepNum === 1) return true;
-    if (stepNum === 2 || stepNum === 3) return hasData;
-    return isTrained;
-  };
-
-  const activeStep =
-    STEPS.find((s) => s.path === location.pathname) || STEPS[0];
-  const progressPct = (activeStep.num / STEPS.length) * 100;
+  const currentIndex = WORKSPACE_STEPS.findIndex((step) => step.path === pathname);
+  const total = WORKSPACE_STEPS.length;
 
   return (
-    <nav className="step-bar-wrap" aria-label="Workspace steps">
-      <ol className="step-bar-list">
-        {STEPS.map((step) => {
-          const unlocked = isUnlocked(step.num);
-          const isCurrent = step.path === location.pathname;
+    <nav className="step-bar" aria-label="Workspace steps">
+      <ol>
+        {WORKSPACE_STEPS.map((step, index) => {
+          const state = stepState(step, index, currentIndex, analysis);
           return (
-            <li key={step.path} className="step-bar-item">
+            <li key={step.path} className={`step step-${state}`}>
               <button
                 type="button"
-                className={`step-pill ${isCurrent ? "step-pill-active" : ""} ${
-                  !unlocked ? "step-pill-locked" : ""
-                }`}
-                disabled={!unlocked}
-                aria-current={isCurrent ? "step" : undefined}
-                title={!unlocked ? messages.ui.step_locked : step.label}
-                onClick={() => {
-                  if (unlocked) navigate(step.path);
-                }}
+                aria-current={state === "current" ? "step" : undefined}
+                aria-disabled={state === "locked" || undefined}
+                onClick={() =>
+                  state === "locked" ? setNotice(messages.ui.step_locked) : navigate(step.path)
+                }
               >
-                <span className="step-num">{step.num}</span>
-                <span>{step.label}</span>
-                {!unlocked ? <span className="sr-only"> ({messages.ui.step_locked})</span> : null}
+                <span className="step-number">
+                  {state === "done" ? <Icon name="check" size={16} /> : index + 1}
+                </span>
+                {step.label}
               </button>
             </li>
           );
         })}
       </ol>
-      <div className="step-bar-mobile">
-        <div className="step-bar-mobile-label">
-          Step {activeStep.num} of {STEPS.length}: {activeStep.label}
-        </div>
-        <div className="progress-track" aria-hidden="true">
-          <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-        </div>
+      <div className="step-bar-small">
+        <p>
+          Step {currentIndex + 1} of {total}: {WORKSPACE_STEPS[currentIndex].label}
+        </p>
+        <progress max={total} value={currentIndex + 1} aria-hidden="true" />
       </div>
+      <Toast message={notice} setMessage={setNotice} />
     </nav>
   );
 }

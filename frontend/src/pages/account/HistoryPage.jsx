@@ -1,88 +1,50 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import messages from "../../../../shared/content/messages.json";
-import { apiRequest } from "../../api/client.js";
-import { useAuth } from "../../state/auth.jsx";
-import { ListTemplate } from "../../templates/page/ListTemplate.jsx";
+import { ButtonLink } from "../../components/ui/Button.jsx";
+import { DataTable } from "../../components/ui/DataTable.jsx";
+import { messages } from "../../content/site.js";
+import { useLoad } from "../../hooks/useApi.js";
+import { AppPage } from "../../templates/page/AppPage.jsx";
+import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { formatRecentDate } from "../../utils/format.js";
+import { headlineText, TASK_NAMES } from "../../utils/reports.js";
+
+const COLUMNS = [
+  { key: "created_at", label: "Date", render: (row) => formatRecentDate(row.created_at) },
+  { key: "label", label: "Label", render: (row) => <Link to={`/history/${row.id}`}>{row.label}</Link> },
+  { key: "task", label: "Task", render: (row) => TASK_NAMES[row.task] },
+  {
+    key: "headline_metric",
+    label: "Headline metric",
+    render: (row) => headlineText(row.headline_metric),
+  },
+];
 
 export function HistoryPage() {
-  const { session, me } = useAuth();
-  const [reports, setReports] = useState([]);
-  const [selected, setSelected] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const source = useLoad("/history");
 
-  const isPremium = me?.plan === "premium";
-
-  useEffect(() => {
-    if (!session?.access_token || !isPremium) return;
-    setLoading(true);
-    apiRequest("/api/v1/history", { accessToken: session.access_token })
-      .then((rows) => setReports(Array.isArray(rows) ? rows : []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [session?.access_token, isPremium]);
-
-  if (!isPremium) {
+  if (source.error?.code === "HISTORY_PREMIUM_ONLY") {
     return (
-      <ListTemplate title="History" subtitle={messages.ui.history_premium_only}>
-        <div className="banner banner-warn" role="status">
-          {messages.ui.history_premium_only}. <Link to="/plan">Upgrade to Premium</Link>
-        </div>
-      </ListTemplate>
+      <AppPage title="History">
+        <section className="card notice-card">
+          <h2>{messages.ui.history_premium_only}</h2>
+          <ButtonLink to="/plan" variant="gold">
+            Upgrade to Premium
+          </ButtonLink>
+        </section>
+      </AppPage>
     );
   }
-
   return (
-    <ListTemplate title="History" subtitle="Saved reports from your trained models.">
-      {error ? (
-        <div className="banner banner-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      {loading ? <p className="status-text">Loading saved reports...</p> : null}
-
-      {!loading && reports.length === 0 ? (
-        <p className="muted-text">{messages.empty_states.history}</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Label</th>
-                <th>Task</th>
-                <th>Created</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map((rep) => (
-                <tr key={rep.id}>
-                  <td>{rep.label}</td>
-                  <td>{rep.task}</td>
-                  <td>{new Date(rep.created_at).toLocaleString()}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setSelected(rep)}
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <LoadedPage title="History" source={source}>
+      {(reports) => (
+        <DataTable
+          caption="Saved reports"
+          columns={COLUMNS}
+          rows={reports}
+          rowKey={({ id }) => id}
+          empty={messages.empty_states.history}
+        />
       )}
-
-      {selected ? (
-        <article className="surface-card" aria-label="Saved report detail">
-          <h2 className="section-heading">{selected.label}</h2>
-          <pre className="report-preview">{selected.report_text}</pre>
-        </article>
-      ) : null}
-    </ListTemplate>
+    </LoadedPage>
   );
 }
