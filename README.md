@@ -90,7 +90,7 @@ Seed the initial admin accounts (reads password interactively via `getpass`, nev
 
 ```bash
 cd backend
-python scripts/seed_admins.py
+python -m scripts.seed_admins
 ```
 
 ### 4. Retention Cleanup & Supabase Cron
