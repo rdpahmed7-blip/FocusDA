@@ -83,8 +83,9 @@ Apply the migrations in order against your Supabase Postgres database:
 3. `supabase/migrations/0003_token_functions.sql`
 4. `supabase/migrations/0004_profile_on_signup.sql`
 5. `supabase/migrations/0005_admin_analytics.sql`
+6. `supabase/migrations/0006_api_table_access.sql`
 
-A project that already has the first three needs only 0004 and 0005.
+A project that already has the first three needs only 0004 to 0006.
 
 Seed the initial admin accounts (reads password interactively via `getpass`, never stored in files or logs):
 

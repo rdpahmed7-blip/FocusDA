@@ -403,3 +403,23 @@ def test_premium_lapsed_and_old_refund_window(pg_dsn: str) -> None:
             (old_user, old_debit_id, now - timedelta(hours=1)),
         )
     assert service.get_balance(old_user).tokens_left == 40
+
+
+def test_only_the_backend_role_can_use_the_tables(pg_dsn: str) -> None:
+    with (
+        psycopg.connect(pg_dsn, row_factory=dict_row, autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute(
+            """
+            select tablename,
+              bool_and(has_table_privilege('service_role', tablename, privilege)) as backend,
+              bool_or(has_table_privilege('anon', tablename, privilege)) as visitor
+            from pg_tables, unnest(array['select', 'insert', 'update', 'delete']) as privilege
+            where schemaname = 'public'
+            group by tablename
+            """
+        )
+        rows = cur.fetchall()
+    assert len(rows) == 8
+    assert all(row["backend"] and not row["visitor"] for row in rows)
