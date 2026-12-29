@@ -19,6 +19,7 @@ class AppError(Exception):
         message: str,
         fix: str,
         extra: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
@@ -26,6 +27,7 @@ class AppError(Exception):
         self.message = message
         self.fix = fix
         self.extra = extra
+        self.headers = headers
 
 
 def error_response(
@@ -34,17 +36,20 @@ def error_response(
     message: str,
     fix: str,
     extra: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     content: dict[str, Any] = {"code": code, "message": message, "fix": fix}
     if extra:
         content.update(extra)
-    return JSONResponse(status_code=status_code, content=content)
+    return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-        return error_response(exc.status_code, exc.code, exc.message, exc.fix, exc.extra)
+        return error_response(
+            exc.status_code, exc.code, exc.message, exc.fix, exc.extra, exc.headers
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
