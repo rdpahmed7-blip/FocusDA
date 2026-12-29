@@ -853,6 +853,7 @@
 
 .side-menu a,
 .side-menu-title {
+  padding: var(--space-1) 0;
   display: inline-flex;
   align-items: center;
   min-height: var(--layout-touch-target-min);
@@ -930,21 +931,50 @@
   min-width: 0;
 }
 
-.manual-article h3 {
-  margin-top: var(--space-4);
+.manual-article > :not(figure, .manual-pager) {
+  max-width: var(--layout-reading-width);
 }
 
-.manual-article ul:not(.card-grid) {
+.manual-article h3 {
+  margin-top: var(--space-8);
+}
+
+.manual-article ul,
+.manual-article ol {
   padding-left: var(--space-6);
+}
+
+.manual-article ul {
+  list-style: disc;
+}
+
+.manual-article ol {
+  list-style: decimal;
+}
+
+.manual-article li::marker {
+  color: var(--color-teal);
+  font-weight: 600;
 }
 
 .manual-article li + li {
   margin-top: var(--space-2);
 }
 
-.manual-article img {
+.manual-article figure {
+  margin: var(--space-2) 0;
+}
+
+.manual-article figure img {
+  padding: var(--space-3);
+  background: var(--color-light);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
+}
+
+.manual-article figcaption {
+  margin-top: var(--space-2);
+  font-size: var(--text-small-size);
 }
 
 .manual-pager {

@@ -19,12 +19,31 @@ function InlineText({ text }) {
   });
 }
 
+function ItemList({ ordered, items }) {
+  const List = ordered ? "ol" : "ul";
+  return (
+    <List>
+      {items.map((item) => (
+        <li key={item}>
+          <InlineText text={item} />
+        </li>
+      ))}
+    </List>
+  );
+}
+
 function ArticleBlock({ block, screenshots }) {
   switch (block.type) {
     case "heading":
       return <h3 id={block.id}>{block.text}</h3>;
     case "image":
-      return <img src={screenshots[block.name]} alt={block.alt} loading="lazy" />;
+      return (
+        <figure>
+          {/* The pictures have two pixels per point, so "2x" shows their text at its real size. */}
+          <img srcSet={`${screenshots[block.name]} 2x`} alt="" loading="lazy" />
+          <figcaption>{block.alt}</figcaption>
+        </figure>
+      );
     case "tip":
       return (
         <p className="note-box">
@@ -32,25 +51,8 @@ function ArticleBlock({ block, screenshots }) {
         </p>
       );
     case "list":
-      return (
-        <ul>
-          {block.items.map((item) => (
-            <li key={item}>
-              <InlineText text={item} />
-            </li>
-          ))}
-        </ul>
-      );
-    case "definitions":
-      return (
-        <div className="card-grid card-grid-3">
-          {block.items.map((item) => (
-            <p key={item} className="feature-card">
-              <InlineText text={item} />
-            </p>
-          ))}
-        </div>
-      );
+    case "steps":
+      return <ItemList ordered={block.type === "steps"} items={block.items} />;
     default:
       return (
         <p>

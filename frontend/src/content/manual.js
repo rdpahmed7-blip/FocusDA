@@ -13,7 +13,7 @@ const ORDER = [
   "predictions-and-plans",
 ];
 
-const LIST_TYPES = { "- ": "list", ": ": "definitions" };
+const LIST_ITEM = /^(-|\d+\.) /;
 
 function slugify(text) {
   return text
@@ -31,8 +31,12 @@ function parseBlock(lines) {
   const image = first.match(/^!\[(.*)\]\((.*)\)$/);
   if (image) return { type: "image", alt: image[1], name: image[2] };
   if (first.startsWith("> ")) return { type: "tip", text: first.slice(2) };
-  const listType = LIST_TYPES[first.slice(0, 2)];
-  if (listType) return { type: listType, items: lines.map((line) => line.slice(2)) };
+  if (LIST_ITEM.test(first)) {
+    return {
+      type: first.startsWith("- ") ? "list" : "steps",
+      items: lines.map((line) => line.replace(LIST_ITEM, "")),
+    };
+  }
   return { type: "paragraph", text: lines.join(" ") };
 }
 
