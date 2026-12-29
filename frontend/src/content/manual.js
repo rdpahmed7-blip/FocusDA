@@ -41,7 +41,9 @@ function parseBlock(lines) {
 }
 
 function parseArticle(id, source) {
-  const [title, ...blocks] = source.trim().split(/\n{2,}/);
+  // Git on Windows checks text files out with CRLF line endings.
+  const text = source.replaceAll("\r\n", "\n").trim();
+  const [title, ...blocks] = text.split(/\n{2,}/);
   const content = blocks.map((block) => parseBlock(block.split("\n")));
   return {
     id,
