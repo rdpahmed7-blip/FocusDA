@@ -12,7 +12,7 @@ from app.api.predictions import router as predictions_router
 from app.api.profile import router as profile_router
 from app.config import Settings, get_settings
 from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
-from app.core.errors import register_error_handlers
+from app.core.errors import register_error_handlers, unexpected_error_response
 from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
 from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
@@ -72,6 +72,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.rate_limiter = RateLimiter()
     application.state.outbox_service = build_outbox_service(active_settings)
 
+    @application.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            response = unexpected_error_response(exc)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
+    # Added last so that every reply passes through it, errors included: without its
+    # headers the browser hides the reply and reports a connection problem.
     application.add_middleware(
         CORSMiddleware,
         allow_origins=active_settings.cors_origins_list,
@@ -79,14 +92,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    @application.middleware("http")
-    async def add_security_headers(request: Request, call_next):
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        return response
 
     register_error_handlers(application)
     application.include_router(profile_router)
