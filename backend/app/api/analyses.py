@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Header, Request, UploadFile
 
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import require_verified_user
 from app.ml.charts.rules import resolve_chart_rule
 from app.ml.charts.spec import build_chart_spec
@@ -138,6 +139,7 @@ async def create_analysis(
             "Send a unique Idempotency-Key header and try again.",
         )
 
+    enforce_rate_limit(request, "upload", str(user.id))
     settings = request.app.state.settings
     token_service: TokenService = request.app.state.token_service
     storage_service: StorageService = request.app.state.storage_service
@@ -314,6 +316,7 @@ def train_analysis_model(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     key = require_idempotency_key(idempotency_key)
+    enforce_rate_limit(request, "train", str(user.id))
     settings = request.app.state.settings
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     storage_service: StorageService = request.app.state.storage_service

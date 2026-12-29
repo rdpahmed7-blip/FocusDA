@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from app.api.analyses import charge_or_402, require_idempotency_key, require_owned_analysis
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import require_verified_user
 from app.ml.cleaner import dataframe_to_csv_bytes
 from app.ml.formulas import FormulaError, compile_formula, load_formula_config
@@ -162,6 +163,7 @@ async def upload_lookup_table(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     key = require_idempotency_key(idempotency_key)
+    enforce_rate_limit(request, "lookup_upload", str(user.id))
     clean_name = name.strip()
     if not LOOKUP_NAME_RE.match(clean_name):
         raise AppError(
@@ -241,6 +243,7 @@ def predict_one(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     key = require_idempotency_key(idempotency_key)
+    enforce_rate_limit(request, "predict", str(user.id))
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     storage_service: StorageService = request.app.state.storage_service
     token_service: TokenService = request.app.state.token_service
@@ -268,6 +271,7 @@ async def predict_batch_file(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> Response:
     key = require_idempotency_key(idempotency_key)
+    enforce_rate_limit(request, "predict_batch", str(user.id))
     settings = request.app.state.settings
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     storage_service: StorageService = request.app.state.storage_service
@@ -322,6 +326,7 @@ def predict_what_if_scenarios(
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     key = require_idempotency_key(idempotency_key)
+    enforce_rate_limit(request, "predict_what_if", str(user.id))
     if not body.scenarios:
         raise AppError(
             400,

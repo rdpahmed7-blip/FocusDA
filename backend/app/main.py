@@ -1,17 +1,19 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.analyses import router as analyses_router
 from app.api.history import router as history_router
+from app.api.internal import router as internal_router
 from app.api.payments import router as payments_router
 from app.api.predictions import router as predictions_router
 from app.api.profile import router as profile_router
 from app.config import Settings, get_settings
 from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
 from app.core.errors import register_error_handlers
+from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
 from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
 from app.services.email import (
@@ -22,6 +24,7 @@ from app.services.email import (
     SupabaseOutboxRepository,
 )
 from app.services.payments import SupabasePaymentRepository
+from app.services.retention import SupabaseRetentionRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
 from app.services.tokens import SupabaseTokenStore, TokenService
 
@@ -68,6 +71,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         supabase_url=active_settings.SUPABASE_URL,
         secret_key=active_settings.SUPABASE_SECRET_KEY,
     )
+    application.state.retention_repo = SupabaseRetentionRepository(
+        supabase_url=active_settings.SUPABASE_URL,
+        secret_key=active_settings.SUPABASE_SECRET_KEY,
+    )
+    application.state.rate_limiter = RateLimiter()
     email_provider: EmailProvider = (
         ResendEmailProvider(
             api_key=active_settings.EMAIL_API_KEY,
@@ -93,6 +101,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @application.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
     register_error_handlers(application)
     application.include_router(profile_router)
     application.include_router(analyses_router)
@@ -100,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(history_router)
     application.include_router(payments_router)
     application.include_router(admin_router)
+    application.include_router(internal_router)
 
     @application.get("/api/v1/health", response_model=HealthResponse)
     def health() -> HealthResponse:

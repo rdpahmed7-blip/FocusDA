@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.core.auth import AuthenticatedUser, AuthRepository, ProfileRecord, get_current_user
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import ensure_not_suspended, require_verified_user
 from app.schemas.me import (
     ChangePasswordRequest,
@@ -94,6 +95,7 @@ def password_changed(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> dict[str, bool]:
     ensure_not_suspended(user)
+    enforce_rate_limit(request, "password_change", str(user.id))
 
     settings = request.app.state.settings
     min_length = (

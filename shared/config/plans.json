@@ -43,5 +43,39 @@
     "formula_timeout_seconds": 5,
     "email_outbox_retention_days": 90,
     "email_retry_minutes": [1, 5, 15]
+  },
+  "rate_limits": {
+    "password_change": {
+      "max_requests": 10,
+      "window_seconds": 900
+    },
+    "payment_submit": {
+      "max_requests": 10,
+      "window_seconds": 3600
+    },
+    "upload": {
+      "max_requests": 10,
+      "window_seconds": 60
+    },
+    "train": {
+      "max_requests": 5,
+      "window_seconds": 60
+    },
+    "lookup_upload": {
+      "max_requests": 10,
+      "window_seconds": 60
+    },
+    "predict": {
+      "max_requests": 60,
+      "window_seconds": 60
+    },
+    "predict_batch": {
+      "max_requests": 10,
+      "window_seconds": 60
+    },
+    "predict_what_if": {
+      "max_requests": 20,
+      "window_seconds": 60
+    }
   }
 }

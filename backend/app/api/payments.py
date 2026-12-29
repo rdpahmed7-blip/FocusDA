@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 
 from app.core.auth import AuthenticatedUser
+from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import require_verified_user
 from app.schemas.phase8 import PaymentSubmitRequest
 from app.services.payments import PaymentRepository, submit_payment_request
@@ -16,6 +17,7 @@ def create_payment(
     body: PaymentSubmitRequest,
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
+    enforce_rate_limit(request, "payment_submit", str(user.id))
     payment_repo: PaymentRepository = request.app.state.payment_repo
     return submit_payment_request(
         payment_repo,
