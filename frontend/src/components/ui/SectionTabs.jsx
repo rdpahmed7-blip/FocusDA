@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useUnderline } from "../../hooks/useUnderline.js";
 
 /** Sticky tab bar for page sections; the underline slides to the section in view. */
 export function SectionTabs({ label, sections }) {
   const [activeId, setActiveId] = useState(sections[0].id);
-  const [underline, setUnderline] = useState({ left: 0, width: 0 });
-  const listRef = useRef(null);
+  const [listRef, underline] = useUnderline('[aria-current="true"]', activeId);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -18,16 +18,6 @@ export function SectionTabs({ label, sections }) {
     return () => observer.disconnect();
   }, [sections]);
 
-  useEffect(() => {
-    const place = () => {
-      const tab = listRef.current.querySelector('[aria-current="true"]');
-      setUnderline({ left: tab.offsetLeft, width: tab.offsetWidth });
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [activeId]);
-
   return (
     <nav className="section-tabs" aria-label={label}>
       <div ref={listRef} className="section-inner section-tabs-list">
@@ -40,7 +30,7 @@ export function SectionTabs({ label, sections }) {
             {section.title}
           </a>
         ))}
-        <span className="section-tabs-underline" style={underline} aria-hidden="true" />
+        <span className="tab-underline" style={underline} aria-hidden="true" />
       </div>
     </nav>
   );

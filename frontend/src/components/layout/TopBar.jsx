@@ -1,22 +1,28 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { site } from "../../content/site.js";
 import { useAuth } from "../../state/auth.jsx";
 import { Drawer } from "../ui/Drawer.jsx";
 import { Icon } from "../ui/Icon.jsx";
 import { Logo } from "../ui/Logo.jsx";
 import { Menu } from "../ui/Menu.jsx";
+import { NavLinks } from "./NavLinks.jsx";
 
-/** Navy bar of the signed-in areas; it collapses into a menu on small screens. */
-export function TopBar({ home, links, profileLink }) {
+/**
+ * W1: navy bar of the signed-in areas. Its links move into a drawer on small screens; an area
+ * with a `title` has them in a sidebar instead. `children` stand beside the profile menu.
+ */
+export function TopBar({ home, title, links, profileLink, children }) {
   const { me, signOut } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
-  const navigation = links.map(({ to, label }) => (
-    <NavLink key={to} to={to} onClick={close}>
-      {label}
-    </NavLink>
-  ));
+  const logOut = async () => {
+    await signOut();
+    navigate(me.profile.role === "admin" ? "/admin/login" : site.login.path, { replace: true });
+  };
+
   const account = (
     <>
       {profileLink ? (
@@ -24,37 +30,44 @@ export function TopBar({ home, links, profileLink }) {
           Profile
         </Link>
       ) : null}
-      <button type="button" onClick={signOut}>
+      <button type="button" onClick={logOut}>
         Log out
       </button>
     </>
   );
 
   return (
-    <header className="top-bar">
+    <header className={`top-bar ${title ? "top-bar-admin" : ""}`}>
       <Link className="logo-link" to={home}>
         <Logo light />
       </Link>
-      <nav className="top-bar-nav" aria-label="Main">
-        {navigation}
-      </nav>
-      <div className="top-bar-profile">
-        <Menu label={me.profile.name} icon="user" className="top-bar-button">
-          {account}
-        </Menu>
+      {title ? (
+        <p className="top-bar-title">{title}</p>
+      ) : (
+        <nav className="top-bar-nav" aria-label="Main">
+          <NavLinks links={links} />
+        </nav>
+      )}
+      <div className="top-bar-end">
+        {children}
+        <div className="top-bar-profile">
+          <Menu label={me.profile.name} icon="user" className="top-bar-button">
+            {account}
+          </Menu>
+        </div>
+        <button
+          type="button"
+          className="icon-button top-bar-toggle"
+          aria-label="Open menu"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="menu" size={24} />
+        </button>
       </div>
-      <button
-        type="button"
-        className="icon-button top-bar-toggle"
-        aria-label="Open menu"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="menu" size={24} />
-      </button>
       <Drawer open={open} label="Menu" onClose={close}>
         <nav className="drawer-nav" aria-label="Main">
-          {navigation}
+          <NavLinks links={links} onClick={close} />
           {account}
         </nav>
       </Drawer>

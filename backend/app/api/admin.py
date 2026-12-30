@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -8,7 +8,7 @@ from app.core.auth import AuthenticatedUser, AuthRepository, ProfileRecord
 from app.core.errors import AppError
 from app.core.roles import require_admin
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
-from app.services.admin import AdminRepository
+from app.services.admin import ANALYTICS_RANGE_DAYS, AdminRepository
 from app.services.notifications import send_payment_email
 from app.services.payments import (
     PaymentRepository,
@@ -136,21 +136,48 @@ def list_users(
     return [{**user, "email": emails.get(str(user["id"]))} for user in admin_repo.list_users()]
 
 
+@router.get("/users/{user_id}")
+def get_user_detail(
+    request: Request,
+    user_id: UUID,
+    _admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+) -> dict[str, Any]:
+    """Usage count and payments only; the user's data is never shown to an admin."""
+    return {
+        "analyses_total": request.app.state.admin_repo.count_analyses(user_id),
+        "payments": request.app.state.payment_repo.list_by_user(user_id),
+    }
+
+
+def _change_account(
+    request: Request,
+    admin: AuthenticatedUser,
+    user_id: UUID,
+    fields: dict[str, Any],
+    action: str,
+) -> dict[str, Any]:
+    admin_repo: AdminRepository = request.app.state.admin_repo
+    updated = admin_repo.update_user_profile(user_id, fields)
+    admin_repo.log_action(admin_id=admin.id, action=action, target_user=user_id, details={})
+    return updated
+
+
 @router.post("/users/{user_id}/suspend")
 def suspend_user(
     request: Request,
     user_id: UUID,
     admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
-    admin_repo: AdminRepository = request.app.state.admin_repo
-    updated = admin_repo.update_user_profile(user_id, {"status": "suspended"})
-    admin_repo.log_action(
-        admin_id=admin.id,
-        action="user_suspended",
-        target_user=user_id,
-        details={},
-    )
-    return updated
+    return _change_account(request, admin, user_id, {"status": "suspended"}, "user_suspended")
+
+
+@router.post("/users/{user_id}/reactivate")
+def reactivate_user(
+    request: Request,
+    user_id: UUID,
+    admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+) -> dict[str, Any]:
+    return _change_account(request, admin, user_id, {"status": "active"}, "user_reactivated")
 
 
 @router.post("/users/{user_id}/downgrade")
@@ -159,15 +186,9 @@ def downgrade_user(
     user_id: UUID,
     admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
-    admin_repo: AdminRepository = request.app.state.admin_repo
-    updated = admin_repo.update_user_profile(user_id, {"plan": "free", "premium_until": None})
-    admin_repo.log_action(
-        admin_id=admin.id,
-        action="user_downgraded",
-        target_user=user_id,
-        details={},
+    return _change_account(
+        request, admin, user_id, {"plan": "free", "premium_until": None}, "user_downgraded"
     )
-    return updated
 
 
 @router.post("/tokens/grant")
@@ -199,10 +220,13 @@ def grant_tokens(
 @router.get("/analytics")
 def get_analytics(
     request: Request,
+    period: Literal["7d", "30d", "12m"] = "30d",
     _admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
     admin_repo: AdminRepository = request.app.state.admin_repo
-    return admin_repo.get_analytics_summary(request.app.state.settings.APP_TIMEZONE)
+    return admin_repo.get_analytics_summary(
+        request.app.state.settings.APP_TIMEZONE, ANALYTICS_RANGE_DAYS[period]
+    )
 
 
 @router.get("/audit-log")

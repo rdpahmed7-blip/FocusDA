@@ -23,11 +23,16 @@
     "NO_USABLE_COLUMNS": {
       "message": "We found no number or category columns.",
       "fix": "Make sure the sheet has a header row and data below it."
+    },
+    "MISSING_COLUMNS": {
+      "message": "Your file is missing: {columns}.",
+      "fix": "Upload a file with the same input columns."
     }
   },
   "status": {
     "SERVER_WAKING_UP": "Waking up the server. The first request can take up to a minute.",
     "TRAINING": "Training your model. This usually takes under a minute.",
+    "TRAINING_FAILED": "We could not train a model. Check your selections and try again.",
     "SMALL_DATASET": "Your dataset is small ({row_count} rows). Results may be unreliable.",
     "UNBALANCED_CLASSES": "One class has far fewer rows than the others. Accuracy may look better than it is.",
     "FREE_LIMIT_REACHED": "You have used your analysis for today. The next one is available in {time_left}. Premium gives 3 analyses per day.",
@@ -40,13 +45,17 @@
   "empty_states": {
     "history": "Your saved reports will appear here.",
     "payments": "Nothing to review right now.",
-    "workspace": "Upload a CSV or Excel file to begin."
+    "workspace": "Upload a CSV or Excel file to begin.",
+    "dashboard": "Pick one or two attributes to see a chart.",
+    "analytics": "No activity in this period."
   },
   "ui": {
     "login_invalid": "Email or password is incorrect.",
-    "step_locked": "Finish the previous step first",
-    "model_expired": "Your model has expired",
-    "history_premium_only": "Saved history is a Premium feature",
+    "step_locked": "Finish the previous step first.",
+    "limit_reached": "You have used your analysis for today. The next one is available in {time_left}.",
+    "session_ended": "Please log in again to continue.",
+    "model_expired": "Your model has expired.",
+    "history_premium_only": "Saved history is a Premium feature.",
     "outside_defined_ranges": "Outside defined ranges",
     "dates_dashboard_only": "Dates are used in the dashboard only.",
     "ranges_overlap": "Ranges must not overlap."

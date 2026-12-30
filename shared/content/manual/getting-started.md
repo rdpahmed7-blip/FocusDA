@@ -23,7 +23,7 @@ Your file should look like a simple table:
 
 ## The five steps
 
-You work through five steps. Each step opens when the one before it is finished.
+Click **New analysis** in your workspace. You then work through five steps. Each step opens when the one before it is finished.
 
 1. **Upload & clean:** add your file.
 2. **Dashboard:** see your data as charts.

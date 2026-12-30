@@ -3,19 +3,18 @@ import { makeIdempotencyKey } from "../../api/client.js";
 import { Banner } from "../../components/ui/Banner.jsx";
 import { ButtonLink } from "../../components/ui/Button.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
-import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
-import { Spinner } from "../../components/ui/Spinner.jsx";
+import { FileButton } from "../../components/ui/FileButton.jsx";
+import { ProgressBar } from "../../components/ui/ProgressBar.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
 import { TypeChip } from "../../components/ui/TypeChip.jsx";
+import { LimitBanner } from "../../components/workspace/LimitBanner.jsx";
 import { UploadBox } from "../../components/workspace/UploadBox.jsx";
 import { messages } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useApi } from "../../hooks/useApi.js";
-import { useSlowWait } from "../../hooks/useSlowWait.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { useAuth } from "../../state/auth.jsx";
 import { StepTemplate } from "../../templates/page/StepTemplate.jsx";
-import { fillText, formatNumber, formatTimeLeft } from "../../utils/format.js";
 import { uploadFileError } from "../../utils/validation.js";
 
 const CLEANING_COUNTS = [
@@ -31,36 +30,58 @@ const ATTRIBUTE_COLUMNS = [
   { key: "type", label: "Type", render: ({ type }) => <TypeChip type={type} /> },
 ];
 
-/** Gold banner once a free user has used the analysis of the last 24 hours. */
-function LimitBanner() {
-  const { me } = useAuth();
-  const { analyses_used: used, analyses_limit: limit, next_analysis_at: next } = me.usage;
-  const timeLeft = next && formatTimeLeft(next);
-  if (me.plan !== "free" || used < limit || !timeLeft) return null;
+function UploadError({ error, onFile }) {
+  if (!error) return null;
   return (
     <Banner
-      tone="warning"
+      tone="error"
       fix={
-        <ButtonLink to="/plan" variant="gold">
-          Upgrade to Premium
-        </ButtonLink>
+        <>
+          <p>{error.fix}</p>
+          <FileButton label="Choose another file" variant="secondary" onFile={onFile} />
+        </>
       }
     >
-      {fillText(messages.status.FREE_LIMIT_REACHED, { time_left: timeLeft })}
+      {error.message}
     </Banner>
+  );
+}
+
+function DetectedAttributes({ columns, busy }) {
+  return (
+    <section className="card">
+      <h2>Detected attributes</h2>
+      {busy ? (
+        <div aria-hidden="true">
+          <div className="skeleton skeleton-row" />
+          <div className="skeleton skeleton-row" />
+          <div className="skeleton skeleton-row" />
+        </div>
+      ) : (
+        <DataTable
+          caption="Detected attributes"
+          columns={ATTRIBUTE_COLUMNS}
+          rows={columns}
+          rowKey={({ name }) => name}
+          empty={messages.empty_states.workspace}
+        />
+      )}
+    </section>
   );
 }
 
 function CleaningReport({ report }) {
   return (
-    <section className="card">
+    <section className="stack content-enter">
       <h2>Cleaning report</h2>
       <div className="stat-grid">
         {CLEANING_COUNTS.map(([key, label]) => (
-          <StatCard key={key} label={label} value={formatNumber(report[key])} />
+          <StatCard key={key} label={label} value={report[key]} />
         ))}
       </div>
-      <ButtonLink to="/workspace/dashboard">Continue to dashboard</ButtonLink>
+      <div>
+        <ButtonLink to="/workspace/dashboard">Continue to dashboard</ButtonLink>
+      </div>
     </section>
   );
 }
@@ -71,7 +92,6 @@ function UploadStep() {
   const request = useApi();
   const { running, error, setError, run } = useAction();
   const [file, setFile] = useState(analysis?.file ?? null);
-  const slow = useSlowWait(running);
 
   const upload = (chosen) => {
     setFile(chosen);
@@ -96,32 +116,23 @@ function UploadStep() {
   return (
     <div className="stack">
       {analysis ? null : <LimitBanner />}
-      <ErrorBanner error={error} />
+      <UploadError error={error} onFile={upload} />
       <div className="two-columns">
         <div>
           <UploadBox file={file} busy={running} onFile={upload} />
-          {slow ? <Spinner label="Uploading and cleaning your file." /> : null}
+          {running ? <ProgressBar label="Uploading… Cleaning your data…" /> : null}
           <p className="helper-text">Your uploaded file is not stored.</p>
         </div>
-        <section className="card">
-          <h2>Detected attributes</h2>
-          <DataTable
-            caption="Detected attributes"
-            columns={ATTRIBUTE_COLUMNS}
-            rows={analysis?.columns ?? []}
-            rowKey={({ name }) => name}
-            empty={messages.empty_states.workspace}
-          />
-        </section>
+        <DetectedAttributes columns={analysis?.columns ?? []} busy={running} />
       </div>
-      {analysis ? <CleaningReport report={analysis.cleaning_report} /> : null}
+      {analysis && !running ? <CleaningReport report={analysis.cleaning_report} /> : null}
     </div>
   );
 }
 
-export function WorkspacePage() {
+export function UploadPage() {
   return (
-    <StepTemplate title="Upload & clean" manual="upload-and-clean">
+    <StepTemplate title="Upload & clean">
       <UploadStep />
     </StepTemplate>
   );

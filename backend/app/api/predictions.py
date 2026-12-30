@@ -41,6 +41,7 @@ from app.services.plans import (
     get_lookup_cost,
     get_single_prediction_cost,
     get_what_if_cost,
+    load_messages,
 )
 from app.services.storage import AnalysisRepository, StorageService
 from app.services.tokens import TokenService
@@ -327,6 +328,15 @@ async def predict_batch_file(
         max_rows=settings.MAX_ROWS,
         file_size=file.size,
     )
+    missing = [name for name in inputs if name not in df.columns]
+    if missing:
+        spec = load_messages()["file_errors"]["MISSING_COLUMNS"]
+        raise AppError(
+            400,
+            "MISSING_COLUMNS",
+            spec["message"].format(columns=", ".join(missing)),
+            spec["fix"],
+        )
     with (
         charged_step(
             token_service,

@@ -1,9 +1,10 @@
-import { useId, useRef } from "react";
+import { useId } from "react";
+import { useUnderline } from "../../hooks/useUnderline.js";
 
-/** Underlined tabs moved with the arrow keys; `children` is the panel of the current tab. */
+/** Tabs moved with the arrow keys; the underline slides to the current one. */
 export function Tabs({ label, tabs, current, onChange, children }) {
   const id = useId();
-  const listRef = useRef(null);
+  const [listRef, underline] = useUnderline('[aria-selected="true"]', current);
 
   const handleKeyDown = (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -32,6 +33,7 @@ export function Tabs({ label, tabs, current, onChange, children }) {
             {tab.label}
           </button>
         ))}
+        <span className="tab-underline" style={underline} aria-hidden="true" />
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${current}`}>
         {children}

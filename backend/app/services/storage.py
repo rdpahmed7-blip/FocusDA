@@ -101,6 +101,7 @@ class AnalysisRepository(Protocol):
         *,
         analysis_id: UUID,
         user_id: UUID,
+        file_name: str,
         columns: list[dict[str, Any]],
         cleaning_report: dict[str, Any],
         data_path: str,
@@ -178,6 +179,7 @@ class SupabaseAnalysisRepository:
         *,
         analysis_id: UUID,
         user_id: UUID,
+        file_name: str,
         columns: list[dict[str, Any]],
         cleaning_report: dict[str, Any],
         data_path: str,
@@ -192,6 +194,7 @@ class SupabaseAnalysisRepository:
                 "id": str(analysis_id),
                 "user_id": str(user_id),
                 "status": "ready",
+                "file_name": file_name,
                 "columns": columns,
                 "cleaning_report": cleaning_report,
                 "data_path": data_path,
@@ -211,7 +214,7 @@ class SupabaseAnalysisRepository:
                 "deleted_at": "is.null",
                 "expires_at": f"gt.{now.isoformat()}",
                 "select": (
-                    "id,status,columns,cleaning_report,label,inputs,ranges,task,model_name,"
+                    "id,status,file_name,columns,cleaning_report,label,inputs,ranges,task,model_name,"
                     "metrics,skipped_models,chart_options,created_at,expires_at"
                 ),
                 "order": "created_at.desc",

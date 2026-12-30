@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 class CreateAnalysisResponse(BaseModel):
     analysis_id: UUID
+    file_name: str
     columns: list[dict[str, Any]]
     cleaning_report: dict[str, Any]
     expires_at: datetime
@@ -15,6 +16,7 @@ class CreateAnalysisResponse(BaseModel):
 class ActiveAnalysisItem(BaseModel):
     id: UUID
     status: str
+    file_name: str | None = None
     columns: list[dict[str, Any]]
     cleaning_report: dict[str, Any]
     label: str | None = None

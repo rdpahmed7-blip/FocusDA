@@ -4,7 +4,7 @@ import { SelectField } from "../ui/Field.jsx";
 import { isStacked } from "./chartFigure.js";
 import { capital } from "./chartText.js";
 
-const { options: choices, grouping } = chartConfig;
+const { options: choices } = chartConfig;
 const COLOR_NAMES = ["Teal", "Navy", "Gold", "Mint", "Blue", "Copper"];
 const SORT_NAMES = { desc: "Highest first", asc: "Lowest first" };
 const LABELLED = new Set(["bar", "column", "waterfall", "donut", "histogram", "line", "area"]);
@@ -19,7 +19,6 @@ function controlsFor(spec, hasDate) {
   const { type } = spec;
   return {
     selects: [
-      hasDate && ["granularity", "Group dates by", toOptions(grouping.date_granularities)],
       SORTED.has(type) && !hasDate && ["sort", "Sort", toOptions(choices.sorts, SORT_NAMES)],
       ["format", "Number format", toOptions(choices.formats, { currency: "Currency (Rs.)" })],
       ["decimals", "Decimals", toOptions(choices.decimals)],

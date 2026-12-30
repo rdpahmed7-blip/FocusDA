@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/Button.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
+import { Icon } from "../../components/ui/Icon.jsx";
 import { Toast } from "../../components/ui/Toast.jsx";
 import { messages, plansConfig, site, siteConfig } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
@@ -21,10 +22,21 @@ const STATUS = {
   pending: {
     label: "Pending review",
     tone: "gold",
+    icon: "clock",
     text: "You will get an email when it is approved.",
   },
-  approved: { label: "Approved", tone: "mint", text: "Your Premium plan is active." },
-  rejected: { label: "Rejected", tone: "error", text: messages.status.PAYMENT_REJECTED },
+  approved: {
+    label: "Approved",
+    tone: "mint",
+    icon: "check",
+    text: "Your Premium plan is active.",
+  },
+  rejected: {
+    label: "Not matched",
+    tone: "error",
+    icon: "alert",
+    text: "Check the transaction ID and submit again.",
+  },
 };
 
 function UsageCard() {
@@ -32,10 +44,11 @@ function UsageCard() {
   const { analyses_used: used, analyses_limit: limit, next_analysis_at: next } = usage;
   const timeLeft = used >= limit && next && formatTimeLeft(next);
   return (
-    <section className="card">
-      <h2>Usage today</h2>
+    <section className="stat-card" aria-label="Usage">
+      <p>Current plan</p>
+      <p className="stat-value">{plansConfig.plans[plan].name}</p>
       <p>
-        {used} of {limit} used
+        {used} of {limit} used in the last 24 hours.
       </p>
       <progress max={limit} value={used} aria-label="Analyses used" />
       {timeLeft ? <p>Next analysis available in {timeLeft}.</p> : null}
@@ -72,7 +85,7 @@ function PaymentForm({ onSubmitted }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} id="payment-form">
+    <form className="card" onSubmit={handleSubmit}>
       <ErrorBanner error={error} />
       <Field label="Amount paid (Rs.)" type="number" min="1" step="1" {...field("amount")} />
       <Field label="Transaction ID" maxLength={120} {...field("transaction_id")} />
@@ -84,40 +97,63 @@ function PaymentForm({ onSubmitted }) {
   );
 }
 
-function UpgradeCard({ onSubmitted }) {
+function AccountDetails() {
+  const [copied, setCopied] = useState(false);
+  const lines = BANK_LINES.map(([key, label]) => [label, siteConfig.bank[key]]);
+  const ready = lines.every(([, value]) => value);
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(lines.map((line) => line.join(": ")).join("\n"));
+    setCopied(true);
+  };
+
   return (
-    <section className="card">
-      <h2>Upgrade steps</h2>
-      <ol className="steps-list">
-        <li>Pay {formatAmount(PRICE, "Rs.")} to the account below.</li>
-        <li>Enter the amount, transaction ID and name.</li>
-        <li>We review within 24 hours.</li>
-      </ol>
-      <dl className="bank-details">
-        {BANK_LINES.map(([key, label]) => (
-          <div key={key}>
+    <div className="bank-details">
+      <dl>
+        {lines.map(([label, value]) => (
+          <div key={label}>
             <dt>{label}:</dt>
-            <dd>{siteConfig.bank[key] ?? "(to be added)"}</dd>
+            <dd>{value ?? "(to be added)"}</dd>
           </div>
         ))}
       </dl>
-      <PaymentForm onSubmitted={onSubmitted} />
+      <Button variant="secondary" disabled={!ready} onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+}
+
+function PaymentSteps() {
+  return (
+    <section className="card">
+      <h2>How to upgrade</h2>
+      <ol className="steps-list">
+        <li>Pay {formatAmount(PRICE, "Rs.")} to the account shown.</li>
+        <li>Enter amount, transaction ID and name.</li>
+        <li>We review within 24 hours.</li>
+      </ol>
+      <AccountDetails />
     </section>
   );
 }
 
 function RequestStatus({ payment }) {
-  const { label, tone, text } = STATUS[payment.status];
+  const { label, tone, icon, text } = STATUS[payment.status];
   return (
     <section className="card">
       <h2>Request status</h2>
       <p className="request-status">
-        <span className={`chip chip-${tone}`}>{label}</span>
+        <span className={`chip chip-${tone}`}>
+          <Icon name={icon} size={16} />
+          {label}
+        </span>
+        {text}
+      </p>
+      <p className="helper-text">
         {formatAmount(payment.amount, "Rs.")} · {payment.transaction_id} · Submitted:{" "}
         {formatRecentDate(payment.created_at)}
       </p>
-      <p>{text}</p>
-      {payment.status === "rejected" ? <a href="#payment-form">Submit again</a> : null}
     </section>
   );
 }
@@ -136,18 +172,21 @@ export function PlanPage() {
   return (
     <LoadedPage title="Plan and upgrade" source={source}>
       {(payments) => (
-        <div className="plan-page">
-          <div className="stack">
+        <div className="stack">
+          <div className="plan-row">
             <PlanCards cards={cards} />
             <UsageCard />
-            {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
           </div>
-          <UpgradeCard
-            onSubmitted={() => {
-              setToast(messages.status.PAYMENT_SUBMITTED);
-              source.reload();
-            }}
-          />
+          <div className="two-columns">
+            <PaymentSteps />
+            <PaymentForm
+              onSubmitted={() => {
+                setToast(messages.status.PAYMENT_SUBMITTED);
+                source.reload();
+              }}
+            />
+          </div>
+          {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
           <Toast message={toast} setMessage={setToast} />
         </div>
       )}

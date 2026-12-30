@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { authErrorMessage, supabase } from "../../api/supabase.js";
 import { Banner } from "../../components/ui/Banner.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -14,6 +15,7 @@ const copy = site.login;
 /** Email and password form; `onSignedIn` may return an error message to show. */
 export function LoginForm({ onSignedIn, children }) {
   const { refreshMe } = useAuth();
+  const { state } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -55,6 +57,7 @@ export function LoginForm({ onSignedIn, children }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
+      {state?.ended ? <Banner>{messages.ui.session_ended}</Banner> : null}
       {error ? <Banner tone="error">{error}</Banner> : null}
       {unverified ? (
         <Banner tone="warning">

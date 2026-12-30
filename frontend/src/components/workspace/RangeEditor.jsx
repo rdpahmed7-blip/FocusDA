@@ -18,7 +18,7 @@ export function RangeEditor({ ranges, error, onChange }) {
     <>
       <h2>Value ranges (optional)</h2>
       {ranges.map((range, index) => (
-        <div key={index} className="range-row">
+        <div key={index} className="range-row content-enter">
           {BOUNDS.map(([bound, label]) => (
             <Field
               key={bound}

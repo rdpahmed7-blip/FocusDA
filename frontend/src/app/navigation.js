@@ -12,10 +12,39 @@ export const ADMIN_LINKS = [
   { to: "/admin/audit", label: "Audit log" },
 ];
 
+/** `manual` names the manual section that explains the step. */
 export const WORKSPACE_STEPS = [
-  { path: "/workspace", label: "Upload & clean", completeWhen: "hasData" },
-  { path: "/workspace/dashboard", label: "Dashboard", needs: "hasData", completeWhen: "isTrained" },
-  { path: "/workspace/predict", label: "Predict setup", needs: "hasData", completeWhen: "isTrained" },
-  { path: "/workspace/results", label: "Results", needs: "isTrained" },
-  { path: "/workspace/predictions", label: "Predictions", needs: "isTrained" },
+  {
+    path: "/workspace/upload",
+    label: "Upload & clean",
+    manual: "upload-and-clean",
+    completeWhen: "hasData",
+  },
+  {
+    path: "/workspace/dashboard",
+    label: "Dashboard",
+    manual: "dashboard",
+    needs: "hasData",
+    completeWhen: "isTrained",
+  },
+  {
+    path: "/workspace/predict",
+    label: "Predict setup",
+    manual: "predict-setup",
+    needs: "hasData",
+    completeWhen: "isTrained",
+  },
+  { path: "/workspace/results", label: "Results", manual: "results", needs: "isTrained" },
+  {
+    path: "/workspace/predictions",
+    label: "Predictions",
+    manual: "predictions-and-plans",
+    needs: "isTrained",
+  },
 ];
+
+/** Position of the step an analysis has reached, for the Continue button of the workspace home. */
+export function reachedStep({ status, chart_options: chart }) {
+  if (status === "trained") return 3;
+  return chart?.columns ? 1 : 0;
+}

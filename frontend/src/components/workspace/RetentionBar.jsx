@@ -1,26 +1,21 @@
-import { useLocation } from "react-router-dom";
 import { messages } from "../../content/site.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { fillText } from "../../utils/format.js";
-import { ButtonLink } from "../ui/Button.jsx";
 import { Icon } from "../ui/Icon.jsx";
 
-const PREDICTIONS_PATH = "/workspace/predictions";
+const ENDS_SOON_MS = 30 * 60_000;
 
-/** Navy retention clock, shown on every step once data exists. */
+/** Retention clock on every step once data exists; gold in the last 30 minutes. */
 export function RetentionBar() {
-  const { pathname } = useLocation();
-  const { hasData, isTrained, timeLeft } = useActiveAnalysis();
+  const { analysis, hasData, timeLeft } = useActiveAnalysis();
   if (!hasData) return null;
+  const endsSoon = new Date(analysis.expires_at) - Date.now() < ENDS_SOON_MS;
   return (
-    <div className="retention-bar">
+    <div className={`retention-bar ${endsSoon ? "retention-bar-soon" : ""}`}>
       <p>
         <Icon name="clock" />
         {fillText(messages.status.RETENTION_CLOCK, { time_left: timeLeft })}
       </p>
-      {isTrained && pathname !== PREDICTIONS_PATH ? (
-        <ButtonLink to={PREDICTIONS_PATH}>Make predictions</ButtonLink>
-      ) : null}
     </div>
   );
 }

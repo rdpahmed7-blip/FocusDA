@@ -28,6 +28,11 @@ function detectTask({ type, unique_count: distinct }) {
   return isClass ? "classification" : "regression";
 }
 
+/** An unexpected server fault gets the training message; other errors explain themselves. */
+function trainingError(error) {
+  return error?.status >= 500 ? { message: messages.status.TRAINING_FAILED } : error;
+}
+
 function rangeName({ min, max }) {
   if (min === "") return `Up to ${formatNumber(max)}`;
   if (max === "") return `From ${formatNumber(min)}`;
@@ -39,10 +44,20 @@ function toRangePayload(range) {
   return { label: rangeName(range), min: bound(range.min), max: bound(range.max) };
 }
 
-function InputChecklist({ columns, isChecked, onToggle }) {
+function InputChecklist({ columns, isChecked, onToggle, onToggleAll }) {
+  const usableNames = columns.filter(isTrainable).map(({ name }) => name);
+  const allChecked = usableNames.every(isChecked);
   return (
     <fieldset className="checklist">
-      <legend>2. Which attributes should the model use?</legend>
+      <legend>Which attributes should the model use?</legend>
+      <label className="check-field check-all">
+        <input
+          type="checkbox"
+          checked={allChecked}
+          onChange={() => onToggleAll(allChecked ? [] : usableNames)}
+        />
+        Select all
+      </label>
       {columns.map((column) => {
         const usable = isTrainable(column);
         return (
@@ -110,10 +125,15 @@ function PredictSetupStep() {
   };
 
   return (
-    <form className="stack" onSubmit={train}>
+    <form className="stack panel" onSubmit={train}>
+      {running ? (
+        <div className="panel-overlay">
+          <ProgressBar label={messages.status.TRAINING} />
+        </div>
+      ) : null}
       <div className="two-columns">
         <section className="card">
-          <h2>1. What do you want to predict?</h2>
+          <h2>What do you want to predict?</h2>
           <SelectField
             label="Label (output)"
             placeholder="Choose a column"
@@ -128,20 +148,25 @@ function PredictSetupStep() {
             )}
             isChecked={(name) => inputs.includes(name)}
             onToggle={toggleInput}
+            onToggleAll={setInputs}
           />
         </section>
         <section className="card">
           <p className="task-badge" role="status">
             Task detected
-            {task ? <span className="chip chip-mint">{TASK_NAMES[task]}</span> : null}
+            {task ? (
+              // The key restarts the fade when the task changes.
+              <span key={task} className="chip chip-mint badge-fade">
+                {TASK_NAMES[task]}
+              </span>
+            ) : null}
           </p>
           {task === "regression" ? (
             <RangeEditor ranges={ranges} error={rangeProblem} onChange={setRanges} />
           ) : null}
         </section>
       </div>
-      <ErrorBanner error={error} />
-      {running ? <ProgressBar label={messages.status.TRAINING} /> : null}
+      <ErrorBanner error={trainingError(error)} />
       <div className="button-row">
         <Button
           type="submit"
@@ -158,7 +183,7 @@ function PredictSetupStep() {
 
 export function PredictSetupPage() {
   return (
-    <StepTemplate title="Predict setup" manual="predict-setup" needs="hasData">
+    <StepTemplate title="Predict setup" needs="hasData">
       <PredictSetupStep />
     </StepTemplate>
   );

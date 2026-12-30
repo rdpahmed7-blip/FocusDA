@@ -101,13 +101,14 @@ focusda/
 | `/signup`, `/login`, `/check-email`, `/reset-password` | AuthLayout | Public |
 | `/admin/login` | AuthLayout, admin variant | Not linked, noindex |
 | `/account/change-password` | AccountLayout | Signed in; forced on first admin login |
-| `/workspace` (upload and clean) | Workspace + Step | Verified user |
+| `/workspace` (home) | Account | Verified user |
+| `/workspace/upload` (upload and clean) | Workspace + Step | Verified user |
 | `/workspace/dashboard` | Workspace + Step | Step 1 done |
 | `/workspace/predict` | Workspace + Form | Step 2 done |
 | `/workspace/results` | Workspace + Report | Model trained |
 | `/workspace/predictions` (single, batch, what-if) | Workspace + Form | Model trained |
 | `/plan` | Account + List | Verified user |
-| `/history`, `/profile` | Account + List or Form | Verified; history list is premium |
+| `/history`, `/history/{id}`, `/profile` | Account + List or Form | Verified; history list is premium |
 | `/admin/payments`, `/users`, `/analytics`, `/audit` | Admin + List | Admin with password changed; others see page not found |
 
 Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, Tabs, Dialog, Toast, Spinner, ProgressBar, ChartCard with Export, ChartOptions, FormulaBar. State uses React Context; the server is the source of truth. Colours: Navy #182040, Teal #4A7F78, Mint #8AD7CA, Gold #E7B755, Light #EFF4F3, Ink #1F2430, Line #C9D8D5, Success #2E7D5B, Error #B3392F. Font Inter. Breakpoints: under 640, 640 to 1023, 1024 and up. Touch targets at least 44 px.
@@ -119,7 +120,7 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | GET `/health` |  | status |
 | GET, PATCH `/me` | name, phone, organization, job role | profile, plan, usage, tokens\_left, resets\_at |
 | POST `/me/password-changed` | current\_password, new\_password | ok |
-| POST `/analyses` | file (multipart) | analysis id, columns, cleaning report, expires\_at |
+| POST `/analyses` | file (multipart) | analysis id, file name, columns, cleaning report, expires\_at |
 | GET `/analyses/active` |  | list |
 | POST `/analyses/{id}/chart` | columns, type, options | recommended type, allowed types, spec |
 | POST `/analyses/{id}/train` | label, inputs, ranges | status training |
@@ -133,9 +134,10 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | GET `/history`, `/history/{id}` |  | saved reports |
 | POST `/payments`; GET `/payments/mine` | name, amount, transaction ID | request and status |
 | GET `/admin/payments`; POST `.../{id}/approve`, `.../{id}/reject` | reason on reject | updated request |
-| GET `/admin/users`; POST `.../{id}/suspend`, `.../{id}/downgrade` |  | updated user |
+| GET `/admin/users`; POST `.../{id}/suspend`, `.../{id}/reactivate`, `.../{id}/downgrade` |  | updated user |
+| GET `/admin/users/{id}` |  | analysis count, payments |
 | POST `/admin/tokens/grant` | user id, amount up to 200, reason | balance |
-| GET `/admin/analytics`, `/admin/audit-log` |  | data |
+| GET `/admin/analytics`, `/admin/audit-log` | analytics: period 7d, 30d or 12m | data |
 | POST `/internal/cleanup` | secret header | counts |
 
 Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header.
@@ -313,7 +315,7 @@ Emails: verification, password reset (Supabase custom SMTP to Resend, port 465 o
 | 10, 11, 12 | Clock starts at successful upload; rolling 24 hours; selector for active analyses |
 | 14, 15, 16 | Small under 100 rows, unbalanced under 20%; free text over 50 values; gaps between ranges show “Outside defined ranges” |
 | 17, 18 | Premium report saved after training; team picks the reference dataset for the 0.70 target |
-| 19 | No Unsuspend in v1, because no approval is recorded |
+| 19 | Admins can reactivate a suspended account (Workspace and Admin Specification v1.0, section 16; replaces "No Unsuspend in v1") |
 | 20 | 40 and 300 tokens with the costs in 5.1 |
 | 21, 22, 23 | One initial admin password with forced change; TOTP required; team gives six emails |
 | 24, 25 | Resend Pro with SES fallback, domain owner Zohaib; lookups exact by default |

@@ -1,38 +1,29 @@
 import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { Button } from "../../components/ui/Button.jsx";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
-import { Dialog } from "../../components/ui/Dialog.jsx";
-import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
+import { Icon } from "../../components/ui/Icon.jsx";
+import { StatCard } from "../../components/ui/StatCard.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
 import { Toast } from "../../components/ui/Toast.jsx";
 import { messages, plansConfig } from "../../content/site.js";
-import { useAction } from "../../hooks/useAction.js";
-import { useApi, useLoad } from "../../hooks/useApi.js";
+import { useApi } from "../../hooks/useApi.js";
+import { useClock } from "../../hooks/useClock.js";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
-import { formatAmount, formatRecentDate } from "../../utils/format.js";
+import { formatAmount, formatRecentDate, formatWaiting } from "../../utils/format.js";
+import { PAYMENT_STATUS, paymentCounts, paymentRows } from "../../utils/payments.js";
 
-const STATUSES = [
-  ["pending", "Pending"],
-  ["approved", "Approved"],
-  ["rejected", "Rejected"],
-];
+const LATE_AFTER_MS = 20 * 60 * 60_000;
+const FADE_MS = 250;
 const FLAGS = [
   ["duplicate_transaction_id", "Duplicate ID"],
   ["amount_mismatch", "Amount mismatch"],
 ];
 
 const BASE_COLUMNS = [
-  {
-    key: "name",
-    label: "User",
-    render: ({ name, email }) => (
-      <>
-        {name}
-        <span className="cell-note">{email}</span>
-      </>
-    ),
-  },
+  { key: "email", label: "User" },
   { key: "amount", label: "Amount", render: ({ amount }) => formatAmount(amount, "Rs.") },
   {
     key: "transaction_id",
@@ -42,12 +33,14 @@ const BASE_COLUMNS = [
         {row.transaction_id}{" "}
         {FLAGS.filter(([flag]) => row[flag]).map(([flag, label]) => (
           <span key={flag} className="chip chip-gold">
+            <Icon name="alert" size={16} />
             {label}
           </span>
         ))}
       </>
     ),
   },
+  { key: "name", label: "Name" },
   {
     key: "created_at",
     label: "Submitted",
@@ -61,87 +54,131 @@ const REVIEWED_COLUMNS = [
   { key: "reject_reason", label: "Reason" },
 ];
 
-function RejectDialog({ payment, onReject, onClose }) {
-  const [reason, setReason] = useState("");
-  const { running, error, run } = useAction();
+function WaitingTime({ since }) {
+  const late = Date.now() - new Date(since) > LATE_AFTER_MS;
+  return <span className={late ? "chip chip-gold" : undefined}>{formatWaiting(since)}</span>;
+}
+
+function ApproveDialog({ onReview, onClose }) {
   return (
-    <Dialog title={`Reject the payment of ${payment.name}?`} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          run(() => onReject(payment, { reason }));
-        }}
-      >
-        <ErrorBanner error={error} />
-        <Field
-          label="Reason"
-          maxLength={300}
-          required
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-        />
-        <div className="button-row">
-          <Button type="submit" loading={running} disabled={!reason.trim()}>
-            Reject payment
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+    <ConfirmDialog
+      title="Approve this payment?"
+      text="Confirm the money was received."
+      confirm="Approve"
+      onConfirm={() => onReview("approve")}
+      onClose={onClose}
+    />
   );
 }
 
-function PaymentTabs({ payments, reload }) {
+function RejectDialog({ onReview, onClose }) {
+  const [reason, setReason] = useState("");
+  return (
+    <ConfirmDialog
+      title="Reject this payment?"
+      confirm="Reject"
+      tone="danger"
+      disabled={!reason.trim()}
+      onConfirm={() => onReview("reject", { reason })}
+      onClose={onClose}
+    >
+      <Field
+        label="Reason (required)"
+        maxLength={300}
+        required
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </ConfirmDialog>
+  );
+}
+
+const DIALOGS = { approve: ApproveDialog, reject: RejectDialog };
+
+function Payments({ payments, reload }) {
   const request = useApi();
   const [status, setStatus] = useState("pending");
-  const [rejecting, setRejecting] = useState(null);
+  const [search, setSearch] = useState("");
+  const [review, setReview] = useState(null);
+  const [leavingId, setLeavingId] = useState(null);
   const [toast, setToast] = useState("");
-  const { running, error, run } = useAction();
+  useClock();
 
-  const review = async ({ id }, decision, body) => {
+  const counts = paymentCounts(payments);
+  const rows = paymentRows(payments, status, search);
+  const ReviewDialog = review && DIALOGS[review.decision];
+
+  const finish = async (decision, body) => {
+    const { id } = review.payment;
     await request(`/admin/payments/${id}/${decision}`, { method: "POST", body });
-    setRejecting(null);
-    setToast(decision === "approve" ? "Payment approved." : "Payment rejected.");
-    await reload();
+    setReview(null);
+    setToast(decision === "approve" ? "Account upgraded and email sent." : "Payment rejected.");
+    setLeavingId(id);
+    // The row fades out before the new list replaces it.
+    setTimeout(reload, FADE_MS);
   };
 
-  const withStatus = (name) => payments.filter((row) => row.status === name);
-  const tabs = STATUSES.map(([id, label]) => ({
-    id,
-    label: id === "pending" ? `${label} (${withStatus(id).length})` : label,
-  }));
+  const action = (payment, decision, label, variant) => (
+    <Button
+      variant={variant}
+      disabled={payment.id === leavingId}
+      onClick={() => setReview({ payment, decision })}
+    >
+      {label}
+    </Button>
+  );
   const pendingColumns = [
     ...BASE_COLUMNS,
+    { key: "waiting", label: "Waiting time", render: (row) => <WaitingTime since={row.created_at} /> },
     {
       key: "action",
       label: "Action",
       render: (row) => (
         <div className="cell-actions">
-          <Button disabled={running} onClick={() => run(() => review(row, "approve"))}>
-            Approve
-          </Button>
-          <Button variant="secondary" disabled={running} onClick={() => setRejecting(row)}>
-            Reject
-          </Button>
+          {action(row, "approve", "Approve", "primary")}
+          {action(row, "reject", "Reject", "secondary")}
         </div>
       ),
     },
   ];
+  const tabs = Object.entries(PAYMENT_STATUS).map(([id, label]) => ({
+    id,
+    label: id === "pending" ? `${label} (${counts.pending})` : label,
+  }));
 
   return (
     <div className="stack">
-      <ErrorBanner error={error} />
-      <Tabs label="Payment requests" tabs={tabs} current={status} onChange={setStatus}>
-        <DataTable
-          caption="Payment requests"
-          columns={status === "pending" ? pendingColumns : REVIEWED_COLUMNS}
-          rows={withStatus(status)}
-          rowKey={({ id }) => id}
-          empty={messages.empty_states.payments}
-        />
-      </Tabs>
+      <div className="stat-grid">
+        <StatCard label="Pending" value={counts.pending} />
+        <StatCard label="Approved today" value={counts.approved} />
+        <StatCard label="Rejected today" value={counts.rejected} />
+      </div>
+      <div>
+        <Tabs label="Payment requests" tabs={tabs} current={status} onChange={setStatus}>
+          <div className="filter-row">
+            <Field
+              label="Search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          {rows.length === 0 ? (
+            <section className="card notice-card">
+              <p>{search.trim() ? "No payment matches." : messages.empty_states.payments}</p>
+            </section>
+          ) : (
+            <DataTable
+              key={status}
+              caption="Payment requests"
+              columns={status === "pending" ? pendingColumns : REVIEWED_COLUMNS}
+              rows={rows}
+              rowKey={({ id }) => id}
+              rowClass={({ id }) => (id === leavingId ? "row-leaving" : undefined)}
+            />
+          )}
+        </Tabs>
+      </div>
       <section className="card">
         <h2>Before approving</h2>
         <ul className="plain-list">
@@ -153,23 +190,17 @@ function PaymentTabs({ payments, reload }) {
           <li>Approval upgrades the account and sends an email.</li>
         </ul>
       </section>
-      {rejecting ? (
-        <RejectDialog
-          payment={rejecting}
-          onReject={(row, body) => review(row, "reject", body)}
-          onClose={() => setRejecting(null)}
-        />
-      ) : null}
+      {review ? <ReviewDialog onReview={finish} onClose={() => setReview(null)} /> : null}
       <Toast message={toast} setMessage={setToast} />
     </div>
   );
 }
 
 export function AdminPaymentsPage() {
-  const source = useLoad("/admin/payments");
+  const source = useOutletContext();
   return (
     <LoadedPage title="Payment requests" source={source}>
-      {(payments) => <PaymentTabs payments={payments} reload={source.reload} />}
+      {(payments) => <Payments payments={payments} reload={source.reload} />}
     </LoadedPage>
   );
 }

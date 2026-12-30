@@ -5,7 +5,7 @@ Tell FocusDA what to predict and what to base it on. It then learns from your pa
 ## Choose what to predict
 
 1. Under **Label (output)**, choose the column you want to predict. Our shop chooses revenue.
-2. Tick the attributes that could affect it, such as region, product and quantity.
+2. Tick the attributes that could affect it, such as region, product and quantity. **Select all** ticks every one.
 3. Click **Train model**. This usually takes under a minute.
 
 ![Revenue as the value to predict, with four attributes ticked](setup)

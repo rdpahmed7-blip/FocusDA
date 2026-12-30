@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useApi } from "../hooks/useApi.js";
+import { useClock } from "../hooks/useClock.js";
 import { formatTimeLeft } from "../utils/format.js";
-
-const CLOCK_REFRESH_MS = 30_000;
 
 const ActiveAnalysisContext = createContext(null);
 
@@ -11,7 +10,7 @@ export function ActiveAnalysisProvider({ children }) {
   const [analyses, setAnalyses] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [error, setError] = useState(null);
-  const [, setTick] = useState(0);
+  useClock();
 
   const reload = useCallback(async () => {
     setError(null);
@@ -30,11 +29,6 @@ export function ActiveAnalysisProvider({ children }) {
     // A renewed login token gives a new request function; the loaded analyses stay valid.
     if (analyses === null) reload();
   }, [analyses, reload]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
 
   const addAnalysis = useCallback(({ analysis_id: id, ...details }) => {
     const analysis = { ...details, id, status: "ready", created_at: new Date().toISOString() };

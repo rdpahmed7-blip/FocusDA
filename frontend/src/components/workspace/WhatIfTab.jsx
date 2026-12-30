@@ -16,15 +16,15 @@ const MIN_SCENARIOS = 2;
 
 const scenarioLetter = (index) => String.fromCharCode(65 + index);
 
-/** "B is Rs. 35,500 higher (+7.4%)", compared with scenario A */
+/** "B is Rs. 35,500 higher (+7.4%).", compared with scenario A */
 function differenceText(value, base, letter, unit) {
   const change = value - base;
-  if (change === 0) return `${letter} is the same as A`;
+  if (change === 0) return `${letter} is the same as A.`;
   const amount = formatAmount(Math.abs(change), unit);
   const direction = change > 0 ? "higher" : "lower";
-  if (base === 0) return `${letter} is ${amount} ${direction}`;
+  if (base === 0) return `${letter} is ${amount} ${direction}.`;
   const percent = (change / Math.abs(base)) * 100;
-  return `${letter} is ${amount} ${direction} (${percent > 0 ? "+" : ""}${percent.toFixed(1)}%)`;
+  return `${letter} is ${amount} ${direction} (${percent > 0 ? "+" : ""}${percent.toFixed(1)}%).`;
 }
 
 function ScenarioChart({ values, label, unit }) {
@@ -50,17 +50,15 @@ function Comparison({ predictions, analysis, unit }) {
   const values = useMemo(() => predictions.map(({ prediction }) => prediction), [predictions]);
   const [base, ...others] = values;
   return (
-    <>
-      <div className="stat-grid">
-        {predictions.map((result, index) => (
-          <PredictionResult
-            key={index}
-            title={`Scenario ${scenarioLetter(index)}`}
-            result={result}
-            unit={unit}
-          />
-        ))}
-      </div>
+    <section className="stack content-enter" aria-label="Comparison result">
+      {predictions.map((result, index) => (
+        <PredictionResult
+          key={index}
+          title={`Scenario ${scenarioLetter(index)}`}
+          result={result}
+          unit={unit}
+        />
+      ))}
       {analysis.task === "regression" ? (
         <>
           {others.map((value, index) => (
@@ -71,7 +69,7 @@ function Comparison({ predictions, analysis, unit }) {
           <ScenarioChart values={values} label={analysis.label} unit={unit} />
         </>
       ) : null}
-    </>
+    </section>
   );
 }
 
@@ -97,7 +95,7 @@ export function WhatIfTab({ analysis, unit }) {
     setScenarios(scenarios.map((item, index) => (index === position ? values : item)));
 
   return (
-    <div className="stack">
+    <div className={result ? "result-columns" : undefined}>
       <form className="stack" onSubmit={handleSubmit}>
         <div className="scenario-grid">
           {scenarios.map((values, index) => (
@@ -127,7 +125,7 @@ export function WhatIfTab({ analysis, unit }) {
         </details>
         <div className="button-row">
           <Button type="submit" loading={running}>
-            Compare scenarios
+            Compare
           </Button>
           <Button
             variant="secondary"
@@ -139,8 +137,8 @@ export function WhatIfTab({ analysis, unit }) {
             Add scenario
           </Button>
         </div>
+        <ErrorBanner error={error} />
       </form>
-      <ErrorBanner error={error} />
       {result ? (
         <Comparison predictions={result.predictions} analysis={analysis} unit={unit} />
       ) : null}
