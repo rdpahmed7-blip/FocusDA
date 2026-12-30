@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Position of the line under the active tab; `selector` finds that tab inside the list. */
+/** Position of the line under the active tab; `selector` finds that tab inside the list, if any. */
 export function useUnderline(selector, activeId) {
   const listRef = useRef(null);
-  const [style, setStyle] = useState({ left: 0, width: 0 });
+  const [style, setStyle] = useState({});
 
   useEffect(() => {
     const list = listRef.current;
     const place = () => {
       const tab = list.querySelector(selector);
-      setStyle({ left: tab.offsetLeft, width: tab.offsetWidth });
+      setStyle((previous) =>
+        tab ? { left: tab.offsetLeft, width: tab.offsetWidth } : { ...previous, width: 0 }
+      );
     };
     place();
     // A label such as "Pending (3)" changes its width without changing the active tab.

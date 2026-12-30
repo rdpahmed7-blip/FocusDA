@@ -81,9 +81,39 @@
   color: var(--color-navy);
   font-weight: 500;
   text-decoration: none;
+  transition:
+    color 250ms,
+    border-color 250ms;
 }
 
-.site-nav a,
+.site-nav {
+  position: relative;
+}
+
+.site-nav a {
+  position: relative;
+}
+
+.site-nav a::before {
+  content: "";
+  position: absolute;
+  inset: 6px calc(-1 * var(--space-2));
+  z-index: -1;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-mint) 30%, transparent);
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    opacity 250ms,
+    transform 250ms var(--ease-out);
+}
+
+.site-nav .tab-underline {
+  background: var(--color-gold);
+  transition-duration: 400ms;
+  transition-timing-function: var(--ease-in-out);
+}
+
 .drawer-nav a:not(.btn) {
   border-bottom: 3px solid transparent;
   border-top: 3px solid transparent;
@@ -94,7 +124,13 @@
   color: var(--color-teal-dark);
 }
 
-.site-nav a.active,
+@media (hover: hover) and (pointer: fine) {
+  .site-nav a:hover::before {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .drawer-nav a.active {
   border-bottom-color: var(--color-gold);
 }
@@ -913,6 +949,16 @@
 
 .flip-card:hover .avatar img {
   transform: scale(1.05);
+}
+
+.team-grid .flip-face-back {
+  border-color: var(--color-navy);
+  background: var(--color-navy);
+  color: var(--color-white);
+}
+
+.team-grid .flip-back-title {
+  color: var(--color-mint);
 }
 
 /* Menus beside long text */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { site } from "../../content/site.js";
+import { useUnderline } from "../../hooks/useUnderline.js";
 import { ButtonLink } from "../ui/Button.jsx";
 import { Drawer } from "../ui/Drawer.jsx";
 import { Icon } from "../ui/Icon.jsx";
@@ -10,6 +11,8 @@ const CONDENSE_AFTER_PX = 40;
 
 export function SiteHeader() {
   const { links, login, signup } = site.header;
+  const { pathname } = useLocation();
+  const [navRef, underline] = useUnderline('[aria-current="page"]', pathname);
   const [condensed, setCondensed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -33,8 +36,9 @@ export function SiteHeader() {
         <Link className="logo-link" to="/">
           <Logo />
         </Link>
-        <nav className="site-nav" aria-label="Main">
+        <nav ref={navRef} className="site-nav" aria-label="Main">
           {navLinks}
+          <span className="tab-underline" style={underline} aria-hidden="true" />
         </nav>
         <div className="site-header-actions">
           <Link className="site-login" to={login.to}>
