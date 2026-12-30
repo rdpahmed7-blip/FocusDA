@@ -5,9 +5,9 @@ from app.services.email.outbox import EmailOutboxService, SupabaseOutboxReposito
 from app.services.email.resend import ResendEmailProvider
 
 
-def build_outbox_service(settings: Settings) -> EmailOutboxService:
-    """Connect the outbox to the email provider named in the environment."""
-    provider: EmailProvider = (
+def build_email_provider(settings: Settings) -> EmailProvider:
+    """Create the email provider named in the environment."""
+    return (
         ResendEmailProvider(
             api_key=settings.EMAIL_API_KEY,
             sender=settings.EMAIL_FROM,
@@ -16,6 +16,10 @@ def build_outbox_service(settings: Settings) -> EmailOutboxService:
         if settings.EMAIL_PROVIDER == "resend"
         else ConsoleEmailProvider()
     )
+
+
+def build_outbox_service(settings: Settings, provider: EmailProvider) -> EmailOutboxService:
+    """Connect the outbox to an email provider."""
     return EmailOutboxService(
         repo=SupabaseOutboxRepository(
             supabase_url=settings.SUPABASE_URL,

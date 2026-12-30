@@ -14,7 +14,7 @@ function useNativeCheck(error, onChange) {
       event.preventDefault();
       const control = event.target;
       setFound(nativeMessage(control));
-      if (control.form?.querySelector(":is(input, select):invalid") === control) control.focus();
+      if (control.form?.querySelector(":is(input, select, textarea):invalid") === control) control.focus();
     },
     onChange: (event) => {
       setFound("");
@@ -61,6 +61,16 @@ export function Field({ label, error, marked = false, help, onChange, ...input }
   return (
     <FieldShell id={id} label={label} error={shown} help={help}>
       <input {...controlProps(id, shown, help, marked)} {...input} {...handlers} />
+    </FieldShell>
+  );
+}
+
+export function TextareaField({ label, error, help, onChange, ...textarea }) {
+  const id = useId();
+  const [shown, handlers] = useNativeCheck(error, onChange);
+  return (
+    <FieldShell id={id} label={label} error={shown} help={help}>
+      <textarea rows={5} {...controlProps(id, shown, help)} {...textarea} {...handlers} />
     </FieldShell>
   );
 }

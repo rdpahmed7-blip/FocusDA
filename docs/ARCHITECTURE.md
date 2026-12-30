@@ -138,6 +138,7 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | GET `/admin/users/{id}` |  | analysis count, payments |
 | POST `/admin/tokens/grant` | user id, amount up to 200, reason | balance |
 | GET `/admin/analytics`, `/admin/audit-log` | analytics: period 7d, 30d or 12m | data |
+| POST `/contact` (public) | name, email, message | ok; the message is emailed to `CONTACT_EMAIL` and not stored |
 | POST `/internal/cleanup` | secret header | counts |
 
 Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header.
@@ -163,7 +164,7 @@ Retention: every request checks `expires_at`. Supabase Cron calls cleanup every 
 
 **Backend, required:** `APP_ENV`, `APP_CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (to check a current password), `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL`, `SUPABASE_TEMP_BUCKET=focusda-temp`, `CLEANUP_SECRET` (secret, 64 random characters, constant-time compare), `EMAIL_PROVIDER` (resend, ses, console), `EMAIL_API_KEY` (secret), `EMAIL_FROM`.
 
-**Backend, with defaults:** `SIGNED_URL_TTL_SECONDS=300`, `EMAIL_REPLY_TO`, `EMAIL_TIMEOUT_SECONDS=10`, `ADMIN_SEED_EMAILS` (seed script only), `ADMIN_PASSWORD_MIN_LENGTH=12`, `ADMIN_IDLE_TIMEOUT_MINUTES=480`, `ADMIN_MFA_REQUIRED=true`, `MAX_UPLOAD_MB=10`, `MAX_ROWS=50000`, `MIN_USABLE_ROWS=50`, `OUTLIER_IQR_FACTOR=1.5`, `TRAIN_TIME_BUDGET_SECONDS=60`, `TRAIN_STALE_MINUTES=10`, `TRAIN_CV_FOLDS=5`, `TRAIN_TEST_SIZE=0.2`, `TRAIN_RANDOM_SEED=42`, `TREE_MAX_DEPTH=8`, `FOREST_MAX_TREES=100`, `LOOKUP_MAX_ROWS=50000`, `FORMULA_TIMEOUT_SECONDS=5`, `FORMULA_MAX_LENGTH=500`, `PAYMENT_DURATION_DAYS=30`, `APP_TIMEZONE=Asia/Karachi`, `LOG_LEVEL=INFO`, `SENTRY_DSN` (optional, secret).
+**Backend, with defaults:** `SIGNED_URL_TTL_SECONDS=300`, `EMAIL_REPLY_TO`, `CONTACT_EMAIL` (team inbox for the contact form), `EMAIL_TIMEOUT_SECONDS=10`, `ADMIN_SEED_EMAILS` (seed script only), `ADMIN_PASSWORD_MIN_LENGTH=12`, `ADMIN_IDLE_TIMEOUT_MINUTES=480`, `ADMIN_MFA_REQUIRED=true`, `MAX_UPLOAD_MB=10`, `MAX_ROWS=50000`, `MIN_USABLE_ROWS=50`, `OUTLIER_IQR_FACTOR=1.5`, `TRAIN_TIME_BUDGET_SECONDS=60`, `TRAIN_STALE_MINUTES=10`, `TRAIN_CV_FOLDS=5`, `TRAIN_TEST_SIZE=0.2`, `TRAIN_RANDOM_SEED=42`, `TREE_MAX_DEPTH=8`, `FOREST_MAX_TREES=100`, `LOOKUP_MAX_ROWS=50000`, `FORMULA_TIMEOUT_SECONDS=5`, `FORMULA_MAX_LENGTH=500`, `PAYMENT_DURATION_DAYS=30`, `APP_TIMEZONE=Asia/Karachi`, `LOG_LEVEL=INFO`, `SENTRY_DSN` (optional, secret).
 
 **CI secrets (GitHub only):** `SUPABASE_DB_URL`, `RENDER_DEPLOY_HOOK`.
 

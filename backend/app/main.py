@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.analyses import router as analyses_router
+from app.api.contact import router as contact_router
 from app.api.history import router as history_router
 from app.api.internal import router as internal_router
 from app.api.payments import router as payments_router
@@ -16,7 +17,7 @@ from app.core.errors import register_error_handlers, unexpected_error_response
 from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
 from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
-from app.services.email import build_outbox_service
+from app.services.email import build_email_provider, build_outbox_service
 from app.services.payments import SupabasePaymentRepository
 from app.services.retention import SupabaseRetentionRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
@@ -70,7 +71,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         secret_key=active_settings.SUPABASE_SECRET_KEY,
     )
     application.state.rate_limiter = RateLimiter()
-    application.state.outbox_service = build_outbox_service(active_settings)
+    application.state.email_provider = build_email_provider(active_settings)
+    application.state.outbox_service = build_outbox_service(
+        active_settings, application.state.email_provider
+    )
 
     @application.middleware("http")
     async def add_security_headers(request: Request, call_next):
@@ -99,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(predictions_router)
     application.include_router(history_router)
     application.include_router(payments_router)
+    application.include_router(contact_router)
     application.include_router(admin_router)
     application.include_router(internal_router)
 

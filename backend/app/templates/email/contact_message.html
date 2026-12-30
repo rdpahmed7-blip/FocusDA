@@ -1,0 +1,7 @@
+{% extends "email/base.html" %}
+{% block heading %}New contact message{% endblock %}
+{% block content %}
+<p><strong>Name:</strong> {{ name }}</p>
+<p><strong>Email:</strong> {{ email }}</p>
+<p style="white-space:pre-line;">{{ message }}</p>
+{% endblock %}

@@ -133,6 +133,7 @@ Required production safeguards enforced by `backend/app/config.py`:
 Before launch:
 
 - Fill in `shared/config/site.json`: support email, launch date and bank details. The build warns about empty values; until they are set, the Contact button is disabled and the plan page shows "(to be added)".
+- Set `CONTACT_EMAIL` on the backend to the team inbox that receives the Team page contact form; until then the form reports that the message was not sent
 - Paste `supabase/templates/verification.html` and `password_reset.html` into Supabase Auth > Email Templates
 - Configure Supabase custom SMTP pointing to Resend (port 465 or 587)
 - Verify SPF, DKIM, and DMARC records on the sending domain
@@ -140,7 +141,7 @@ Before launch:
 
 ## Rate Limiting & Security Notes
 
-- In-process sliding-window rate limiting (`backend/app/core/rate_limit.py`, rules in `shared/config/plans.json`) protects `POST /me/password-changed`, `POST /payments`, `POST /analyses`, `POST /analyses/{id}/train`, `POST /analyses/{id}/lookup-tables`, and prediction endpoints (`429 RATE_LIMITED` with `Retry-After`). Because the limiter is in-process, it matches the single-worker Render free-tier deployment (`--workers 1`).
+- In-process sliding-window rate limiting (`backend/app/core/rate_limit.py`, rules in `shared/config/plans.json`) protects `POST /me/password-changed`, `POST /payments`, `POST /analyses`, `POST /analyses/{id}/train`, `POST /analyses/{id}/lookup-tables`, `POST /contact`, and prediction endpoints (`429 RATE_LIMITED` with `Retry-After`). Because the limiter is in-process, it matches the single-worker Render free-tier deployment (`--workers 1`).
 - Supabase Auth handles rate limiting on sign-up, login, verification, and password reset endpoints.
 - Original uploads are never persisted; models are serialized as JSON + `.npz` with `allow_pickle=False`; no `eval` or `exec` is used.
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`) are enabled on both the API and static site.

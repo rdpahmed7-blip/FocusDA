@@ -1,0 +1,6 @@
+New contact message
+
+Name: {{ name }}
+Email: {{ email }}
+
+{{ message }}

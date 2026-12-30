@@ -19,7 +19,7 @@ const PAGES = [
   { template: FeaturesTemplate, content: site.features },
   { template: HowItWorksTemplate, content: site.how },
   { template: PricingTemplate, content: site.pricing },
-  { template: TeamTemplate, content: site.team },
+  { template: TeamTemplate, content: site.team, contactHelp: site.contact.card.text },
   { template: FaqTemplate, content: site.faq },
   {
     template: ContactTemplate,

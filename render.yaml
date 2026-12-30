@@ -37,6 +37,8 @@ services:
         sync: false
       - key: EMAIL_REPLY_TO
         sync: false
+      - key: CONTACT_EMAIL
+        sync: false
       - key: APP_TIMEZONE
         value: Asia/Karachi
       - key: LOG_LEVEL
