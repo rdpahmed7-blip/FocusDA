@@ -4,10 +4,10 @@ import { WORKSPACE_STEPS } from "../../app/navigation.js";
 import { manualArticles } from "../../content/manual.js";
 import { messages } from "../../content/site.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
+import { useToast } from "../../state/toasts.jsx";
 import { ManualArticle } from "../../templates/sections/ManualArticle.jsx";
 import { Drawer } from "../ui/Drawer.jsx";
 import { Icon } from "../ui/Icon.jsx";
-import { Toast } from "../ui/Toast.jsx";
 
 function stepState(step, index, currentIndex, analysis) {
   if (index === currentIndex) return "current";
@@ -40,7 +40,7 @@ export function StepBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const analysis = useActiveAnalysis();
-  const [notice, setNotice] = useState("");
+  const showToast = useToast();
 
   const currentIndex = WORKSPACE_STEPS.findIndex((step) => step.path === pathname);
   const current = WORKSPACE_STEPS[currentIndex];
@@ -60,7 +60,7 @@ export function StepBar() {
                   aria-current={state === "current" ? "step" : undefined}
                   aria-disabled={state === "locked" || undefined}
                   onClick={() =>
-                    state === "locked" ? setNotice(messages.ui.step_locked) : navigate(step.path)
+                    state === "locked" ? showToast(messages.ui.step_locked) : navigate(step.path)
                   }
                 >
                   <span className="step-number">
@@ -80,7 +80,6 @@ export function StepBar() {
         </div>
         <StepManual key={current.manual} articleId={current.manual} />
       </div>
-      <Toast message={notice} setMessage={setNotice} />
     </nav>
   );
 }

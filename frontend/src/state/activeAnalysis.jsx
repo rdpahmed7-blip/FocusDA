@@ -30,10 +30,10 @@ export function ActiveAnalysisProvider({ children }) {
     if (analyses === null) reload();
   }, [analyses, reload]);
 
-  const addAnalysis = useCallback(({ analysis_id: id, ...details }) => {
-    const analysis = { ...details, id, status: "ready", created_at: new Date().toISOString() };
+  const addAnalysis = useCallback((details) => {
+    const analysis = { status: "ready", created_at: new Date().toISOString(), ...details };
     setAnalyses((current) => [analysis, ...current]);
-    setActiveId(id);
+    setActiveId(analysis.id);
   }, []);
 
   const updateAnalysis = useCallback((id, changes) => {

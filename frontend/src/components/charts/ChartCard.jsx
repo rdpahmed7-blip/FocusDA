@@ -1,11 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { useAction } from "../../hooks/useAction.js";
-import { site } from "../../content/site.js";
 import { Button } from "../ui/Button.jsx";
 import { DataTable } from "../ui/DataTable.jsx";
 import { Dialog } from "../ui/Dialog.jsx";
-import { ErrorBanner } from "../ui/ErrorBanner.jsx";
-import { Spinner } from "../ui/Spinner.jsx";
 import { ExportButtons } from "./ExportButtons.jsx";
 import { chartSummary, chartTable } from "./chartText.js";
 
@@ -14,11 +10,10 @@ const Plot = lazy(() => import("./Plot.jsx"));
 /** W5: one chart with its title, export buttons, text summary and data table. */
 export function ChartCard({ spec, badge, canExport = true, children }) {
   const [fullScreen, setFullScreen] = useState(false);
-  const { error, run } = useAction();
   const summary = useMemo(() => chartSummary(spec), [spec]);
   const data = useMemo(() => chartTable(spec), [spec]);
   const plot = (
-    <Suspense fallback={<Spinner label={site.states.loading} />}>
+    <Suspense fallback={<div className="skeleton plot" />}>
       <Plot spec={spec} summary={summary} />
     </Suspense>
   );
@@ -30,12 +25,11 @@ export function ChartCard({ spec, badge, canExport = true, children }) {
         {badge}
         {canExport ? (
           <div className="chart-exports">
-            <ExportButtons spec={spec} run={run} />
+            <ExportButtons spec={spec} />
           </div>
         ) : null}
       </div>
       {children}
-      <ErrorBanner error={error} />
       {plot}
       <Button variant="secondary" className="full-screen-button" onClick={() => setFullScreen(true)}>
         View full screen

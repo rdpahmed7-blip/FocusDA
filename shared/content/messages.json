@@ -2,7 +2,7 @@
   "file_errors": {
     "WRONG_FORMAT": {
       "message": "This file type is not supported.",
-      "fix": "Export your sheet as CSV or Excel (.csv, .xlsx) and try again."
+      "fix": "Export your sheet as CSV or Excel (.csv, .xlsx)."
     },
     "FILE_TOO_LARGE": {
       "message": "This file is {size_mb} MB. The limit is {limit_mb} MB.",
@@ -27,6 +27,9 @@
     "MISSING_COLUMNS": {
       "message": "Your file is missing: {columns}.",
       "fix": "Upload a file with the same input columns."
+    },
+    "UPLOAD_INTERRUPTED": {
+      "message": "Upload stopped. Your connection was lost."
     }
   },
   "status": {
@@ -47,7 +50,8 @@
     "payments": "Nothing to review right now.",
     "workspace": "Upload a CSV or Excel file to begin.",
     "dashboard": "Pick one or two attributes to see a chart.",
-    "analytics": "No activity in this period."
+    "analytics": "No activity in this period.",
+    "user_search": "No users match your search."
   },
   "ui": {
     "login_invalid": "Email or password is incorrect.",
@@ -58,6 +62,135 @@
     "history_premium_only": "Saved history is a Premium feature.",
     "outside_defined_ranges": "Outside defined ranges",
     "dates_dashboard_only": "Dates are used in the dashboard only.",
-    "ranges_overlap": "Ranges must not overlap."
+    "ranges_overlap": "Ranges must not overlap.",
+    "required_field": "This field is required.",
+    "too_many_attempts": "Too many attempts. Please wait a minute and try again.",
+    "transaction_id_reused": "This transaction ID has already been submitted.",
+    "export_failed": "We could not create the file.",
+    "offline": "You are offline. Check your connection."
+  },
+  "loading": {
+    "uploading": "Uploading… {percent}%",
+    "cleaning": "Cleaning your data…",
+    "training_title": "Training your model",
+    "training_text": "This usually takes under a minute.",
+    "predicting": "Calculating predictions…",
+    "exporting": "Preparing your chart…",
+    "too_long": "This is taking longer than usual.",
+    "keep_waiting": "Keep waiting"
+  },
+  "toasts": {
+    "file_uploaded": "File cleaned successfully.",
+    "model_ready": "Your model is ready.",
+    "chart_exported": "Chart downloaded.",
+    "profile_saved": "Profile updated.",
+    "email_resent": "Verification email sent.",
+    "payment_approved": "Account upgraded and email sent.",
+    "back_online": "You are back online."
+  },
+  "dialogs": {
+    "leave_unsaved": {
+      "title": "Leave without saving?",
+      "text": "Your changes will be lost.",
+      "cancel": "Stay",
+      "confirm": "Leave"
+    },
+    "second_analysis": {
+      "title": "Start another analysis?",
+      "text": "This uses 1 of your {limit} daily analyses. Your current one stays available.",
+      "cancel": "Cancel",
+      "confirm": "Start"
+    },
+    "train_again": {
+      "title": "Train a new model?",
+      "text": "The current results will be replaced.",
+      "cancel": "Keep results",
+      "confirm": "Train again"
+    },
+    "cancel_upload": {
+      "title": "Cancel this upload?",
+      "cancel": "Continue upload",
+      "confirm": "Cancel upload"
+    },
+    "daily_limit": {
+      "title": "Daily limit reached.",
+      "text": "You have used your analysis for today. The next one is available in {time_left}.",
+      "cancel": "Close",
+      "confirm": "See Premium"
+    },
+    "premium_history": {
+      "title": "Saved history is a Premium feature.",
+      "cancel": "Not now",
+      "confirm": "Upgrade"
+    },
+    "session_ending": {
+      "title": "Still there?",
+      "text": "You will be logged out in {minutes} min.",
+      "cancel": "Log out",
+      "confirm": "Stay logged in"
+    },
+    "export_chart": {
+      "title": "Export chart.",
+      "text": "Choose Image or PDF.",
+      "cancel": "Cancel",
+      "confirm": "Download"
+    },
+    "approve_payment": {
+      "title": "Approve this payment?",
+      "text": "Confirm the money was received.",
+      "cancel": "Cancel",
+      "confirm": "Approve"
+    },
+    "approve_flagged": {
+      "title": "This request is flagged.",
+      "text": "Duplicate ID or amount mismatch.",
+      "cancel": "Cancel",
+      "confirm": "Approve anyway",
+      "check": "Have you checked it?"
+    },
+    "reject_payment": {
+      "title": "Reject request.",
+      "field": "Reason (required)",
+      "cancel": "Cancel",
+      "confirm": "Reject"
+    },
+    "suspend": {
+      "title": "Suspend this user?",
+      "text": "They cannot use FocusDA until reactivated.",
+      "cancel": "Cancel",
+      "confirm": "Suspend"
+    },
+    "reactivate": {
+      "title": "Reactivate this account?",
+      "cancel": "Cancel",
+      "confirm": "Reactivate"
+    },
+    "downgrade": {
+      "title": "Move this user to the Free plan?",
+      "cancel": "Cancel",
+      "confirm": "Downgrade"
+    }
+  },
+  "error_pages": {
+    "OFFLINE": {
+      "title": "No internet connection",
+      "text": "Check your network. We will reconnect automatically.",
+      "button": "Try again"
+    },
+    "SERVER_UNREACHABLE": {
+      "title": "We cannot reach FocusDA.",
+      "text": "Please try again in a moment.",
+      "button": "Try again"
+    },
+    "SERVER_FAULT": {
+      "title": "Something went wrong on our side.",
+      "text": "Your choices on this screen are kept.",
+      "button": "Try again"
+    },
+    "MAINTENANCE": {
+      "title": "We are improving FocusDA.",
+      "text": "Please check back soon.",
+      "button": "Refresh"
+    }
   }
 }

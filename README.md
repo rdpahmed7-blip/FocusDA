@@ -10,7 +10,7 @@ FocusDA is a tabular data analysis and machine learning web application built wi
 - **Email**: Resend HTTPS API from FastAPI and custom SMTP from Supabase Auth
 - **Shared config/content/design**: `shared/config/`, `shared/content/`, `shared/design/`
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification, [docs/WEBSITE.md](docs/WEBSITE.md) for the public website, [docs/WORKSPACE.md](docs/WORKSPACE.md) and [docs/DESIGN.md](docs/DESIGN.md) for the signed-in and admin screens and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification, [docs/WEBSITE.md](docs/WEBSITE.md) for the public website, [docs/WORKSPACE.md](docs/WORKSPACE.md) and [docs/DESIGN.md](docs/DESIGN.md) for the signed-in and admin screens, [docs/STATES.md](docs/STATES.md) for every pop-up, loading, error and empty state and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
 
 ### Where the templates live
 

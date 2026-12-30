@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { LoadingState } from "../../components/ui/PageState.jsx";
+import { AppLoading } from "../../components/ui/PageState.jsx";
 import { PublicLayout } from "./PublicLayout.jsx";
 
 const SignedInManualLayout = lazy(async () => ({
@@ -14,7 +14,7 @@ export function ManualLayout() {
   const mayBeSignedIn = Object.keys(localStorage).some((key) => STORED_SESSION.test(key));
   if (!mayBeSignedIn) return <PublicLayout />;
   return (
-    <Suspense fallback={<LoadingState />}>
+    <Suspense fallback={<AppLoading />}>
       <SignedInManualLayout />
     </Suspense>
   );

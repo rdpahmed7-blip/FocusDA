@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { makeIdempotencyKey } from "../api/client.js";
 import { useAuth } from "../state/auth.jsx";
 import { useAction } from "./useAction.js";
@@ -8,20 +8,32 @@ import { useApi } from "./useApi.js";
 export function usePrediction(analysisId, path) {
   const request = useApi();
   const { session, refreshMe } = useAuth();
-  const { running, error, run } = useAction();
+  const { running, paused, error, run } = useAction();
   const [result, setResult] = useState(null);
+  const last = useRef(null);
 
-  const send = (options) =>
+  const start = (options) =>
     run(async () => {
       setResult(null);
+      const controller = new AbortController();
+      last.current = { options, controller };
       const answer = await request(`/analyses/${analysisId}/${path}`, {
         method: "POST",
-        headers: { "Idempotency-Key": makeIdempotencyKey("predict") },
+        signal: controller.signal,
         ...options,
       });
       setResult(answer);
       await refreshMe(session).catch(() => null);
     });
 
-  return { running, error, result, send };
+  const send = (options) =>
+    start({ headers: { "Idempotency-Key": makeIdempotencyKey("predict") }, ...options });
+
+  /** Give up on the running request and send it again; its key keeps it from being charged twice. */
+  const retry = () => {
+    last.current.controller.abort();
+    start(last.current.options);
+  };
+
+  return { running, paused, error, result, send, retry };
 }

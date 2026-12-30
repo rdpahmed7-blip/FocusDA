@@ -24,7 +24,7 @@ const COLUMNS = [
 export function AdminAuditPage() {
   const source = useLoad("/admin/audit-log");
   return (
-    <LoadedPage title="Audit log" source={source}>
+    <LoadedPage title="Audit log" source={source} table>
       {(rows) => (
         <DataTable
           caption="Audit log"

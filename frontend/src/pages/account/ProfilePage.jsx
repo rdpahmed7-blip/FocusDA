@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useBlocker } from "react-router-dom";
-import { authErrorMessage, pageUrl, supabase } from "../../api/supabase.js";
+import { authError, pageUrl, supabase } from "../../api/supabase.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
-import { Toast } from "../../components/ui/Toast.jsx";
-import { site } from "../../content/site.js";
+import { messages, site } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useApi } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
+import { useToast } from "../../state/toasts.jsx";
 import { AppPage } from "../../templates/page/AppPage.jsx";
 import { accountFieldError } from "../../utils/validation.js";
 
@@ -21,20 +21,20 @@ const FIELDS = [
 ];
 
 function PasswordCard({ email, onSent }) {
-  const { running, error, run } = useAction();
+  const { running, paused, error, run } = useAction();
   const sendLink = () =>
     run(async () => {
       const { error: failure } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: pageUrl(site.reset.path),
       });
-      if (failure) throw new Error(authErrorMessage(failure));
+      if (failure) throw authError(failure);
       onSent();
     });
   return (
     <section className="card">
       <h2>Password</h2>
       <ErrorBanner error={error} />
-      <Button variant="secondary" loading={running} onClick={sendLink}>
+      <Button variant="secondary" loading={running} disabled={paused} onClick={sendLink}>
         Send password reset link
       </Button>
     </section>
@@ -45,8 +45,7 @@ function LeaveDialog({ blocker }) {
   if (blocker.state !== "blocked") return null;
   return (
     <ConfirmDialog
-      title="You have unsaved changes. Leave page?"
-      confirm="Leave page"
+      copy={messages.dialogs.leave_unsaved}
       onConfirm={() => blocker.proceed()}
       onClose={() => blocker.reset()}
     />
@@ -56,12 +55,12 @@ function LeaveDialog({ blocker }) {
 export function ProfilePage() {
   const { session, me, refreshMe } = useAuth();
   const request = useApi();
-  const { running, error, run } = useAction();
+  const { running, paused, error, run } = useAction();
   const [values, setValues] = useState(() =>
     Object.fromEntries(FIELDS.map(({ name }) => [name, me.profile[name] ?? ""]))
   );
   const [errors, setErrors] = useState({});
-  const [toast, setToast] = useState("");
+  const showToast = useToast();
   const unsaved = FIELDS.some(({ name }) => values[name].trim() !== (me.profile[name] ?? ""));
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -79,7 +78,7 @@ export function ProfilePage() {
       const body = Object.fromEntries(FIELDS.map(({ name }) => [name, values[name].trim()]));
       await request("/me", { method: "PATCH", body });
       await refreshMe(session);
-      setToast("Profile updated.");
+      showToast(messages.toasts.profile_saved);
     });
   };
 
@@ -107,14 +106,13 @@ export function ProfilePage() {
             />
           ))}
           <Field label={site.signup.fields.email} type="email" value={me.profile.email} readOnly disabled />
-          <Button type="submit" loading={running}>
+          <Button type="submit" loading={running} disabled={paused}>
             Save changes
           </Button>
         </form>
-        <PasswordCard email={me.profile.email} onSent={() => setToast("Password reset link sent.")} />
+        <PasswordCard email={me.profile.email} onSent={() => showToast("Password reset link sent.")} />
       </div>
       <LeaveDialog blocker={blocker} />
-      <Toast message={toast} setMessage={setToast} />
     </AppPage>
   );
 }

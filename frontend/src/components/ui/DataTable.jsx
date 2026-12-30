@@ -31,6 +31,7 @@ export function DataTable({
   rowKey = (row, index) => index,
   rowClass = () => undefined,
   empty,
+  emptyAction,
 }) {
   const [chosenPage, setChosenPage] = useState(0);
   const pages = Math.ceil(rows.length / PAGE_SIZE);
@@ -40,10 +41,11 @@ export function DataTable({
 
   if (rows.length === 0) {
     return (
-      <p className="empty-state">
+      <div className="empty-state">
         <Icon name="search" />
-        {empty}
-      </p>
+        <p>{empty}</p>
+        {emptyAction}
+      </div>
     );
   }
   return (

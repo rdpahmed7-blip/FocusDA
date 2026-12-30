@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { reachedStep, WORKSPACE_STEPS } from "../../app/navigation.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
 import { ErrorState, LoadingState } from "../../components/ui/PageState.jsx";
+import { DailyLimitDialog } from "../../components/workspace/AnalysisDialogs.jsx";
 import { LimitBanner, useNextAnalysisIn } from "../../components/workspace/LimitBanner.jsx";
 import { messages } from "../../content/site.js";
 import { useClock } from "../../hooks/useClock.js";
@@ -44,17 +46,38 @@ function AnalysisCard({ analysis, onContinue }) {
   );
 }
 
+/** At the daily limit it explains when the next analysis is available instead of starting one. */
+function NewAnalysisButton({ onStart }) {
+  const { plan } = useAuth().me;
+  const timeLeft = useNextAnalysisIn();
+  const [explaining, setExplaining] = useState(false);
+  return (
+    <>
+      <Button
+        disabled={Boolean(timeLeft) && plan !== "free"}
+        onClick={timeLeft ? () => setExplaining(true) : onStart}
+      >
+        New analysis
+      </Button>
+      {explaining && timeLeft ? (
+        <DailyLimitDialog timeLeft={timeLeft} onClose={() => setExplaining(false)} />
+      ) : null}
+    </>
+  );
+}
+
 function ActiveAnalyses({ onOpen }) {
   const { analyses, loading, error, reload } = useActiveAnalysis();
   useClock();
-  if (error) return <ErrorState message={error.message} onRetry={reload} />;
-  if (loading) return <LoadingState />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading) return <LoadingState onRetry={reload} />;
 
   const active = analyses.filter((analysis) => formatTimeLeft(analysis.expires_at));
   if (active.length === 0) {
     return (
       <section className="card card-dashed notice-card">
         <p>{messages.empty_states.workspace}</p>
+        <NewAnalysisButton onStart={() => onOpen(null, WORKSPACE_STEPS[0].path)} />
         <Link to="/manual">Read the manual</Link>
       </section>
     );

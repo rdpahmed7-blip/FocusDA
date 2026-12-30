@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { Field, PasswordField } from "../../components/ui/Field.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
 import { messages, site } from "../../content/site.js";
+import { useLimitPause } from "../../hooks/useLimitPause.js";
 import { useSlowWait } from "../../hooks/useSlowWait.js";
 import { useAuth } from "../../state/auth.jsx";
 import { ResendLink } from "./ResendLink.jsx";
@@ -21,6 +22,7 @@ export function LoginForm({ onSignedIn, children }) {
   const [error, setError] = useState("");
   const [unverified, setUnverified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const { paused, check } = useLimitPause();
   const slow = useSlowWait(submitting);
 
   const signIn = async () => {
@@ -51,7 +53,9 @@ export function LoginForm({ onSignedIn, children }) {
       return;
     }
     setSubmitting(true);
-    setError(await signIn());
+    const message = await signIn();
+    setError(message);
+    check(message);
     setSubmitting(false);
   };
 
@@ -80,7 +84,7 @@ export function LoginForm({ onSignedIn, children }) {
         required
         onChange={(event) => setPassword(event.target.value)}
       />
-      <Button type="submit" block loading={submitting}>
+      <Button type="submit" block loading={submitting} disabled={paused}>
         {copy.button}
       </Button>
       {slow ? <Spinner label={copy.waking} /> : null}

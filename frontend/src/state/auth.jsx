@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
   const [me, setMe] = useState(null);
   const [aal, setAal] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState(null);
   // Role of the person whose session ended without their asking, so they can log in again.
   const [endedRole, setEndedRole] = useState(null);
   const role = useRef(null);
@@ -31,10 +31,10 @@ export function AuthProvider({ children }) {
       setAal(data?.currentLevel ?? null);
       role.current = profile.profile.role;
       setMe(profile);
-      setFailed(false);
+      setFailure(null);
       return profile;
     } catch (error) {
-      setFailed(true);
+      setFailure(error);
       throw error;
     }
   }, []);
@@ -77,8 +77,8 @@ export function AuthProvider({ children }) {
   const endSession = useCallback(() => supabase.auth.signOut({ scope: "local" }), []);
 
   const value = useMemo(
-    () => ({ session, me, aal, loading, failed, endedRole, refreshMe, signOut, endSession }),
-    [session, me, aal, loading, failed, endedRole, refreshMe, signOut, endSession]
+    () => ({ session, me, aal, loading, failure, endedRole, refreshMe, signOut, endSession }),
+    [session, me, aal, loading, failure, endedRole, refreshMe, signOut, endSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

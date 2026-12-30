@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ButtonLink } from "../../components/ui/Button.jsx";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Drawer } from "../../components/ui/Drawer.jsx";
 import { Field } from "../../components/ui/Field.jsx";
@@ -53,6 +54,7 @@ function ReportList({ reports }) {
     return (
       <section className="card notice-card">
         <p>{messages.empty_states.history}</p>
+        <ButtonLink to="/workspace">New analysis</ButtonLink>
       </section>
     );
   }
@@ -88,6 +90,20 @@ function ReportList({ reports }) {
   );
 }
 
+function PremiumNotice() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <ConfirmDialog
+      copy={messages.dialogs.premium_history}
+      tone="gold"
+      onConfirm={() => navigate("/plan")}
+      onClose={() => setOpen(false)}
+    />
+  );
+}
+
 export function HistoryPage() {
   const source = useLoad("/history");
 
@@ -100,11 +116,12 @@ export function HistoryPage() {
             Upgrade
           </ButtonLink>
         </section>
+        <PremiumNotice />
       </AppPage>
     );
   }
   return (
-    <LoadedPage title="History" source={source}>
+    <LoadedPage title="History" source={source} table>
       {(reports) => <ReportList reports={reports} />}
     </LoadedPage>
   );

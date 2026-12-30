@@ -3,8 +3,8 @@ import { usePrediction } from "../../hooks/usePrediction.js";
 import { parseCsv } from "../../utils/csv.js";
 import { formatAmount, formatNumber } from "../../utils/format.js";
 import { DataTable } from "../ui/DataTable.jsx";
-import { ErrorBanner } from "../ui/ErrorBanner.jsx";
-import { ProgressBar } from "../ui/ProgressBar.jsx";
+import { FileError } from "../ui/FileError.jsx";
+import { PredictionWait } from "./PredictionWait.jsx";
 import { UploadBox } from "./UploadBox.jsx";
 
 function batchTable(csv, { label, task }, unit) {
@@ -21,7 +21,7 @@ function batchTable(csv, { label, task }, unit) {
 }
 
 export function BatchTab({ analysis, unit }) {
-  const { running, error, result, send } = usePrediction(analysis.id, "predict/batch");
+  const { running, paused, error, result, send, retry } = usePrediction(analysis.id, "predict/batch");
   const [file, setFile] = useState(null);
   const table = useMemo(
     () => (result === null ? null : batchTable(result, analysis, unit)),
@@ -42,10 +42,15 @@ export function BatchTab({ analysis, unit }) {
           Upload a file with the same input columns: <strong>{analysis.inputs.join(", ")}</strong>.
           Your file is not stored.
         </p>
-        <UploadBox file={file} busy={running} onFile={upload} />
-        {running ? <ProgressBar label="Predicting every row of your file." /> : null}
+        <UploadBox file={file} busy={running} disabled={paused} onFile={upload} />
       </section>
-      <ErrorBanner error={error} />
+      <FileError
+        error={error}
+        disabled={running || paused}
+        onFile={upload}
+        onRetry={() => upload(file)}
+      />
+      {running ? <PredictionWait onRetry={retry} /> : null}
       {table ? (
         <>
           <p role="status">{formatNumber(table.rows.length)} rows predicted.</p>

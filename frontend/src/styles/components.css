@@ -87,8 +87,10 @@
   transition: transform 120ms;
 }
 
-.btn:hover .btn-arrow {
-  transform: translateX(4px);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover .btn-arrow {
+    transform: translateX(4px);
+  }
 }
 
 .button-row {
@@ -310,12 +312,11 @@ form > .spinner-wrap {
   }
 }
 
-.loading-state,
-.error-state {
+.loading-state {
+  display: grid;
+  gap: var(--space-4);
   width: 100%;
-  max-width: var(--layout-reading-width);
-  margin: 0 auto;
-  padding: var(--space-12) var(--space-4);
+  padding: var(--space-4) 0;
 }
 
 .skeleton {
@@ -332,9 +333,16 @@ form > .spinner-wrap {
   animation: shimmer 2s linear infinite;
 }
 
-.skeleton-title {
-  width: 50%;
-  height: 36px;
+.loading-state .skeleton {
+  margin-top: 0;
+}
+
+.skeleton-tile {
+  height: 120px;
+}
+
+.skeleton-panel {
+  height: 280px;
 }
 
 @keyframes shimmer {
@@ -350,8 +358,8 @@ form > .spinner-wrap {
   height: 3px;
   background: var(--color-teal);
   transition:
-    left 200ms,
-    width 200ms;
+    left 200ms var(--ease-out),
+    width 200ms var(--ease-out);
 }
 
 /* Drawer */
@@ -376,7 +384,7 @@ form > .spinner-wrap {
 }
 
 .drawer[open] {
-  animation: drawer-in 200ms ease-out;
+  animation: drawer-in 250ms var(--ease-drawer);
 }
 
 .drawer-left[open] {
@@ -464,12 +472,19 @@ form > .spinner-wrap {
     border-color 200ms;
 }
 
-.feature-card:hover,
 .feature-card:focus-visible,
 .feature-card:focus-within {
   transform: translateY(-4px);
   border-color: var(--color-teal);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .feature-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-teal);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+  }
 }
 
 .feature-card h3 + p,

@@ -1,4 +1,28 @@
 import { useId, useState } from "react";
+import { messages, site } from "../../content/site.js";
+
+function nativeMessage({ validity, type, validationMessage }) {
+  if (validity.valueMissing) return messages.ui.required_field;
+  return validity.typeMismatch && type === "email" ? site.signup.errors.email : validationMessage;
+}
+
+/** Show what the browser's own check found under the field instead of in the browser's bubble. */
+function useNativeCheck(error, onChange) {
+  const [found, setFound] = useState("");
+  const handlers = {
+    onInvalid: (event) => {
+      event.preventDefault();
+      const control = event.target;
+      setFound(nativeMessage(control));
+      if (control.form?.querySelector(":is(input, select):invalid") === control) control.focus();
+    },
+    onChange: (event) => {
+      setFound("");
+      onChange?.(event);
+    },
+  };
+  return [error || found, handlers];
+}
 
 function FieldShell({ id, label, error, help, children }) {
   return (
@@ -20,29 +44,33 @@ function FieldShell({ id, label, error, help, children }) {
   );
 }
 
-function controlProps(id, error, help) {
+function controlProps(id, error, help, marked) {
+  const invalid = Boolean(error) || marked;
   return {
     id,
-    className: `field-input ${error ? "field-input-error" : ""}`,
-    "aria-invalid": Boolean(error) || undefined,
+    className: `field-input ${invalid ? "field-input-error" : ""}`,
+    "aria-invalid": invalid || undefined,
     "aria-describedby": error || help ? `${id}-note` : undefined,
   };
 }
 
-export function Field({ label, error, help, ...input }) {
+/** `marked` highlights the field when a message elsewhere explains its problem. */
+export function Field({ label, error, marked = false, help, onChange, ...input }) {
   const id = useId();
+  const [shown, handlers] = useNativeCheck(error, onChange);
   return (
-    <FieldShell id={id} label={label} error={error} help={help}>
-      <input {...controlProps(id, error, help)} {...input} />
+    <FieldShell id={id} label={label} error={shown} help={help}>
+      <input {...controlProps(id, shown, help, marked)} {...input} {...handlers} />
     </FieldShell>
   );
 }
 
-export function SelectField({ label, error, help, options, placeholder, ...select }) {
+export function SelectField({ label, error, help, options, placeholder, onChange, ...select }) {
   const id = useId();
+  const [shown, handlers] = useNativeCheck(error, onChange);
   return (
-    <FieldShell id={id} label={label} error={error} help={help}>
-      <select {...controlProps(id, error, help)} {...select}>
+    <FieldShell id={id} label={label} error={shown} help={help}>
+      <select {...controlProps(id, shown, help)} {...select} {...handlers}>
         {placeholder ? <option value="">{placeholder}</option> : null}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -54,16 +82,18 @@ export function SelectField({ label, error, help, options, placeholder, ...selec
   );
 }
 
-export function PasswordField({ label, error, help, ...input }) {
+export function PasswordField({ label, error, help, onChange, ...input }) {
   const id = useId();
+  const [shown, handlers] = useNativeCheck(error, onChange);
   const [visible, setVisible] = useState(false);
   return (
-    <FieldShell id={id} label={label} error={error} help={help}>
+    <FieldShell id={id} label={label} error={shown} help={help}>
       <div className="password-control">
         <input
-          {...controlProps(id, error, help)}
+          {...controlProps(id, shown, help)}
           type={visible ? "text" : "password"}
           {...input}
+          {...handlers}
         />
         <button
           type="button"

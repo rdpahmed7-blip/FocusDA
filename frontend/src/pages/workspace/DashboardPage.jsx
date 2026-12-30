@@ -9,14 +9,11 @@ import { Drawer } from "../../components/ui/Drawer.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
 import { Menu } from "../../components/ui/Menu.jsx";
-import { Spinner } from "../../components/ui/Spinner.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
 import { AttributePanel } from "../../components/workspace/AttributePanel.jsx";
 import { AxisSlots } from "../../components/workspace/AxisSlots.jsx";
 import { messages } from "../../content/site.js";
-import { useAction } from "../../hooks/useAction.js";
 import { useApi } from "../../hooks/useApi.js";
-import { useSlowWait } from "../../hooks/useSlowWait.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { StepTemplate } from "../../templates/page/StepTemplate.jsx";
 import { axesOf, columnsAfterDrop } from "../../utils/chartAxes.js";
@@ -91,30 +88,26 @@ function useChart(analysisId, view) {
 }
 
 function ChartActions({ chart, onType, onNewView }) {
-  const { error, run } = useAction();
   return (
-    <>
-      <div className="chart-actions">
-        <Menu label="Change chart" disabled={!chart}>
-          {chart?.allowed_types.map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-pressed={type === chart.spec.type}
-              onClick={() => onType(type)}
-            >
-              {chartTypeName(type)}
-            </button>
-          ))}
-        </Menu>
-        <ExportButtons spec={chart?.spec} run={run} />
-        <Button variant="secondary" onClick={onNewView}>
-          <Icon name="plus" />
-          New view
-        </Button>
-      </div>
-      <ErrorBanner error={error} />
-    </>
+    <div className="chart-actions">
+      <Menu label="Change chart" disabled={!chart}>
+        {chart?.allowed_types.map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={type === chart.spec.type}
+            onClick={() => onType(type)}
+          >
+            {chartTypeName(type)}
+          </button>
+        ))}
+      </Menu>
+      <ExportButtons spec={chart?.spec} />
+      <Button variant="secondary" onClick={onNewView}>
+        <Icon name="plus" />
+        New view
+      </Button>
+    </div>
   );
 }
 
@@ -130,7 +123,6 @@ function DashboardStep() {
   const { views, current, view, open, add, change } = useViews();
   const [panelOpen, setPanelOpen] = useState(false);
   const { chart, error, loading } = useChart(analysis.id, view);
-  const slow = useSlowWait(loading);
 
   const columns = useMemo(
     () => analysis.columns.filter(({ type }) => type !== "free_text"),
@@ -193,7 +185,6 @@ function DashboardStep() {
         >
           <div className="stack">
             <ErrorBanner error={error} />
-            {slow ? <Spinner label="Drawing your chart." /> : null}
             {chart ? (
               <>
                 <ChartCard
@@ -216,6 +207,7 @@ function DashboardStep() {
                 {view.columns.length === 0 ? (
                   <p className="canvas-empty">{messages.empty_states.dashboard}</p>
                 ) : null}
+                {loading ? <div className="skeleton plot" /> : null}
               </section>
             )}
             <div>

@@ -7,7 +7,7 @@ import { messages } from "../../content/site.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
 import { AppPage } from "./AppPage.jsx";
 
-const EXPIRED_ANALYSIS = { text: messages.status.EXPIRED_DATA, button: "New analysis" };
+const EXPIRED_ANALYSIS = { text: messages.status.EXPIRED_DATA, button: "Start a new analysis" };
 
 function ExpiredNotice({ text, button }) {
   const navigate = useNavigate();
@@ -30,9 +30,9 @@ function ExpiredNotice({ text, button }) {
 function StepContent({ needs, expired, children }) {
   const analysis = useActiveAnalysis();
   if (analysis.error) {
-    return <ErrorState message={analysis.error.message} onRetry={analysis.reload} />;
+    return <ErrorState error={analysis.error} onRetry={analysis.reload} />;
   }
-  if (analysis.loading) return <LoadingState />;
+  if (analysis.loading) return <LoadingState onRetry={analysis.reload} />;
   if (analysis.isExpired) return <ExpiredNotice {...expired} />;
   if (needs && !analysis[needs]) return <Banner tone="warning">{messages.ui.step_locked}</Banner>;
   // The key resets what was typed for one analysis when another is selected.

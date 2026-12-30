@@ -9,7 +9,7 @@ import { FileButton } from "../ui/FileButton.jsx";
 /** Upload a named table that formulas such as VLOOKUP can read. */
 export function LookupUpload({ analysisId }) {
   const [name, setName] = useState("");
-  const { running, error, result, send } = usePrediction(analysisId, "lookup-tables");
+  const { running, paused, error, result, send } = usePrediction(analysisId, "lookup-tables");
 
   const upload = (file) => {
     const body = new FormData();
@@ -37,7 +37,7 @@ export function LookupUpload({ analysisId }) {
         label="Upload lookup table"
         variant="secondary"
         loading={running}
-        disabled={!name.trim()}
+        disabled={paused || !name.trim()}
         onFile={upload}
       />
     </div>

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { site } from "../content/site.js";
+import { messages, site } from "../content/site.js";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -25,8 +25,15 @@ export function pageUrl(path) {
 
 /** Explain a Supabase error; connection problems get the shared message. */
 export function authErrorMessage(error) {
+  if (error.status === 429) return messages.ui.too_many_attempts;
   return error.name === "AuthRetryableFetchError" ? site.states.error : error.message;
 }
+
+/** The same message as an error that `useAction` can handle. */
+export const authError = (error) =>
+  Object.assign(new Error(authErrorMessage(error)), {
+    code: error.status === 429 ? "RATE_LIMITED" : error.code,
+  });
 
 /** Send the sign-up email again; return an error message or an empty string. */
 export async function sendVerificationLink(email) {
