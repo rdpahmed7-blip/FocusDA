@@ -22,6 +22,12 @@ const SCENARIOS = [
   ["Scenario B", "10%", "Rs. 517,500"],
 ];
 
+const SETUP = [
+  ["Label (output)", "revenue"],
+  ["Inputs", "region, quantity"],
+  ["Task detected", "Regression (number)"],
+];
+
 const QUALITY = [
   ["Accuracy", "88%"],
   ["Precision", "0.86"],
@@ -44,8 +50,8 @@ function ColumnList() {
 function StatList({ rows }) {
   return (
     <dl className="visual-stats">
-      {rows.map(([label, value]) => (
-        <div key={label}>
+      {rows.map(([label, value], index) => (
+        <div key={label} className="visual-step" style={{ "--order": index }}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
@@ -113,20 +119,7 @@ function DashboardVisual() {
 function SetupVisual() {
   return (
     <VisualFrame title="Predict setup">
-      <dl className="visual-stats">
-        <div>
-          <dt>Label (output)</dt>
-          <dd>revenue</dd>
-        </div>
-        <div>
-          <dt>Inputs</dt>
-          <dd>region, quantity</dd>
-        </div>
-        <div>
-          <dt>Task detected</dt>
-          <dd>Regression (number)</dd>
-        </div>
-      </dl>
+      <StatList rows={SETUP} />
     </VisualFrame>
   );
 }
@@ -143,15 +136,15 @@ function PredictionVisual() {
   return (
     <VisualFrame title="Predicted revenue" label="Two what-if scenarios compared">
       <div className="visual-scenarios">
-        {SCENARIOS.map(([name, discount, value]) => (
-          <div key={name}>
+        {SCENARIOS.map(([name, discount, value], index) => (
+          <div key={name} className="visual-step" style={{ "--order": index }}>
             <span>{name}</span>
             <span>Discount {discount}</span>
             <strong>{value}</strong>
           </div>
         ))}
       </div>
-      <p className="visual-note">B is Rs. 35,500 higher (+7.4%)</p>
+      <p className="visual-note visual-step" style={{ "--order": SCENARIOS.length }}>B is Rs. 35,500 higher (+7.4%)</p>
     </VisualFrame>
   );
 }

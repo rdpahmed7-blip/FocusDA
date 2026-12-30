@@ -2,16 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { Reveal } from "../../components/ui/Reveal.jsx";
 import { ProductVisual } from "../../components/visuals/ProductVisuals.jsx";
 
-/** Vertical steps; the teal line fills and the sticky visual changes while scrolling. */
+const START = { progress: 0, done: 0 };
+
+/** Steps in a zigzag around a line that fills while scrolling; what was reached stays filled. */
 export function Timeline({ title, steps }) {
   const listRef = useRef(null);
-  const [progress, setProgress] = useState(0);
+  const [{ progress, done }, setReached] = useState(START);
 
   useEffect(() => {
     const onScroll = () => {
+      const middle = window.innerHeight / 2;
       const box = listRef.current.getBoundingClientRect();
-      const reached = window.innerHeight / 2 - box.top;
-      setProgress(Math.min(1, Math.max(0, reached / box.height)));
+      const share = Math.min(1, (middle - box.top) / box.height);
+      const passed = [...listRef.current.querySelectorAll(".card-number")].filter(
+        (number) => number.getBoundingClientRect().top <= middle
+      ).length;
+      setReached((reached) =>
+        share > reached.progress || passed > reached.done
+          ? {
+              progress: Math.max(share, reached.progress),
+              done: Math.max(passed, reached.done),
+            }
+          : reached
+      );
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -22,21 +35,19 @@ export function Timeline({ title, steps }) {
     };
   }, []);
 
-  const current = Math.min(steps.length - 1, Math.floor(progress * steps.length));
-
   return (
     <section className="band band-plain">
-      <div className="section-inner timeline-layout">
+      <div className="section-inner">
         <h2 className="sr-only">{title}</h2>
-        <div className="timeline-visual">
-          <ProductVisual key={current} name={steps[current].visual} />
-        </div>
         <ol ref={listRef} className="timeline" style={{ "--progress": progress }}>
           {steps.map((step, index) => (
-            <li key={step.title} className={index <= current ? "timeline-done" : ""}>
+            <li key={step.title} className={index < done ? "timeline-done" : ""}>
               <span className="card-number">{index + 1}</span>
-              <Reveal>
+              <Reveal
+                className={`timeline-step slide-in ${index % 2 ? "split-panel-mirrored" : ""}`}
+              >
                 <h3>{step.title}</h3>
+                <ProductVisual name={step.visual} />
               </Reveal>
             </li>
           ))}

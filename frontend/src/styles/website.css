@@ -188,9 +188,21 @@
   }
 }
 
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+
 /* Bands (C2, C3) */
 .band {
   padding: var(--layout-section-gap-mobile) 0;
+}
+
+/* Panels start outside the page, which would let it scroll sideways for a moment. */
+.band:has(.slide-in) {
+  overflow-x: clip;
 }
 
 .band-plain + .band-plain {
@@ -623,6 +635,24 @@
   transition: stroke-dashoffset 900ms var(--ease-out);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .visual:not(.in-view) .visual-step {
+    opacity: 0;
+  }
+}
+
+.visual.in-view .visual-step {
+  animation: fade-up 450ms var(--ease-out) calc(250ms + var(--order) * 90ms) backwards;
+}
+
+.card-grid-drawn .card-icon path {
+  stroke-dasharray: 1;
+}
+
+.card-grid-drawn.in-view .card-icon path {
+  animation: draw 900ms var(--ease-out) calc(200ms + var(--order) * 120ms) backwards;
+}
+
 .illustration {
   width: 100%;
   max-width: 480px;
@@ -672,8 +702,60 @@
   stroke: var(--color-mint);
 }
 
+.ill-cell,
+.ill-tile,
+.ill-hand {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ill-hand {
+  transform-origin: bottom;
+}
+
+.ill-path {
+  stroke-dasharray: 1;
+}
+
+.in-view .ill-cell {
+  animation: pop-in 350ms var(--ease-out) calc(300ms + var(--order) * 60ms) backwards;
+}
+
+.in-view .ill-hand {
+  animation: turn 1800ms var(--ease-in-out) 500ms backwards;
+}
+
+.in-view .ill-path {
+  animation: draw 1400ms var(--ease-in-out) 300ms backwards;
+}
+
+.in-view .ill-tile {
+  animation: pop-in 450ms var(--ease-out) calc(300ms + var(--order) * 550ms) backwards;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes turn {
+  from {
+    transform: rotate(-360deg);
+  }
+}
+
 /* About */
+.vision .reveal-item {
+  animation-delay: calc(var(--order) * 300ms);
+}
+
 .vision {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--space-2);
   max-width: var(--layout-reading-width);
   margin: 0 auto;
   color: var(--color-navy);
@@ -727,22 +809,6 @@
 }
 
 /* How it works */
-.timeline-layout {
-  display: grid;
-  gap: var(--space-8);
-}
-
-.timeline-visual {
-  position: sticky;
-  top: calc(var(--layout-header-height-condensed) + var(--space-4));
-  z-index: 5;
-  align-self: start;
-}
-
-.timeline-visual .visual {
-  animation: fade-in 250ms;
-}
-
 .timeline {
   position: relative;
   list-style: none;
@@ -769,14 +835,29 @@
 .timeline li {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  min-height: 120px;
+  padding-left: var(--space-12);
+}
+
+.timeline li + li {
+  margin-top: var(--space-12);
+}
+
+.timeline-step {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.timeline-step h3 {
+  min-height: 32px;
+  align-content: center;
 }
 
 .timeline .card-number {
-  flex: none;
-  margin: 0 var(--space-6) 0 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  transition: background-color 200ms;
   background: var(--color-white);
   color: var(--color-navy);
   box-shadow: inset 0 0 0 2px var(--color-line);
@@ -1249,13 +1330,42 @@
     grid-column: 3 / span 4;
   }
 
-  .timeline-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-12);
+  .timeline::before,
+  .timeline::after {
+    left: calc(50% - 2px);
   }
 
-  .timeline-visual {
-    top: 30vh;
+  .timeline li {
+    padding-left: 0;
+  }
+
+  .timeline .card-number {
+    top: calc(50% - 16px);
+    left: calc(50% - 16px);
+  }
+
+  .timeline-step {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(2 * var(--space-12));
+    align-items: center;
+  }
+
+  .timeline-step:not(.split-panel-mirrored) h3 {
+    text-align: right;
+  }
+
+  .slide-in.in-view > .reveal-item {
+    animation: slide-in 700ms var(--ease-out) backwards;
+  }
+
+  .slide-in > :first-child,
+  .slide-in.split-panel-mirrored > :last-child {
+    --from: -72px;
+  }
+
+  .slide-in > :last-child,
+  .slide-in.split-panel-mirrored > :first-child {
+    --from: 72px;
   }
 
   .side-menu-layout {
