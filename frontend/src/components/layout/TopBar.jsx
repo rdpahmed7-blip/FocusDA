@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { site } from "../../content/site.js";
 import { useAuth } from "../../state/auth.jsx";
+import { nextFarewell } from "../../utils/farewell.js";
 import { Drawer } from "../ui/Drawer.jsx";
 import { Icon } from "../ui/Icon.jsx";
 import { Logo } from "../ui/Logo.jsx";
@@ -19,8 +20,14 @@ export function TopBar({ home, title, links, profileLink, children }) {
   const close = () => setOpen(false);
 
   const logOut = async () => {
-    await signOut();
-    navigate(me.profile.role === "admin" ? "/admin/login" : site.login.path, { replace: true });
+    if (me.profile.role === "admin") {
+      await signOut();
+      navigate("/admin/login", { replace: true });
+      return;
+    }
+    const farewell = nextFarewell(me.profile.name);
+    await signOut(farewell);
+    navigate(site.goodbye.path, { replace: true, state: farewell });
   };
 
   const account = (

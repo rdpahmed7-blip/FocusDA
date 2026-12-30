@@ -87,10 +87,14 @@ export function ManualTemplate({ content, articles, currentId, onSelect }) {
 
           <article key={article.id} id={article.id} className="manual-article manual-card page-fade">
             <header className="manual-title">
-              <span className="manual-badge">
+              <span className="icon-badge">
                 <Icon name={article.icon} size={24} />
               </span>
               <h2>{article.title}</h2>
+              <p className="manual-progress">
+                {position + 1} of {articles.length}
+                <progress max={articles.length} value={position + 1} aria-hidden="true" />
+              </p>
             </header>
             <ManualArticle article={article} />
             <div className="manual-pager">

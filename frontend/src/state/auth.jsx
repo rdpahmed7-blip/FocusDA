@@ -20,6 +20,8 @@ export function AuthProvider({ children }) {
   const [failure, setFailure] = useState(null);
   // Role of the person whose session ended without their asking, so they can log in again.
   const [endedRole, setEndedRole] = useState(null);
+  // Set from logging out until the goodbye page opens, so that no guard opens the login first.
+  const [farewell, setFarewell] = useState(null);
   const role = useRef(null);
   const leaving = useRef(false);
 
@@ -64,8 +66,9 @@ export function AuthProvider({ children }) {
     return () => data.subscription.unsubscribe();
   }, [refreshMe]);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (words = null) => {
     leaving.current = true;
+    setFarewell(words);
     await supabase.auth.signOut();
     leaving.current = false;
     setSession(null);
@@ -76,9 +79,35 @@ export function AuthProvider({ children }) {
   /** Close a session the server no longer accepts, or one left idle for too long. */
   const endSession = useCallback(() => supabase.auth.signOut({ scope: "local" }), []);
 
+  const clearFarewell = useCallback(() => setFarewell(null), []);
+
   const value = useMemo(
-    () => ({ session, me, aal, loading, failure, endedRole, refreshMe, signOut, endSession }),
-    [session, me, aal, loading, failure, endedRole, refreshMe, signOut, endSession]
+    () => ({
+      session,
+      me,
+      aal,
+      loading,
+      failure,
+      endedRole,
+      farewell,
+      refreshMe,
+      signOut,
+      endSession,
+      clearFarewell,
+    }),
+    [
+      session,
+      me,
+      aal,
+      loading,
+      failure,
+      endedRole,
+      farewell,
+      refreshMe,
+      signOut,
+      endSession,
+      clearFarewell,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

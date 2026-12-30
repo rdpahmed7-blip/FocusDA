@@ -1,0 +1,25 @@
+{
+  "greetings": [
+    "See you soon",
+    "Thank you for today",
+    "Have a great day",
+    "Take care",
+    "Until next time"
+  ],
+  "quotes": [
+    { "text": "The purpose of computing is insight, not numbers.", "author": "Richard Hamming" },
+    { "text": "The greatest value of a picture is when it forces us to notice what we never expected to see.", "author": "John Tukey" },
+    { "text": "The best way to predict the future is to invent it.", "author": "Alan Kay" },
+    { "text": "We can only see a short distance ahead, but we can see plenty there that needs to be done.", "author": "Alan Turing" },
+    { "text": "All models are wrong, but some are useful.", "author": "George Box" },
+    { "text": "Chance favors only the prepared mind.", "author": "Louis Pasteur" },
+    { "text": "Life can only be understood backwards; but it must be lived forwards.", "author": "Søren Kierkegaard" },
+    { "text": "If I have seen further, it is by standing on the shoulders of giants.", "author": "Isaac Newton" },
+    { "text": "Simplicity is prerequisite for reliability.", "author": "Edsger Dijkstra" },
+    { "text": "A journey of a thousand miles begins with a single step.", "author": "Lao Tzu" },
+    { "text": "We know what we are, but know not what we may be.", "author": "William Shakespeare" },
+    { "text": "To strive, to seek, to find, and not to yield.", "author": "Alfred, Lord Tennyson" },
+    { "text": "Plans are worthless, but planning is everything.", "author": "Dwight D. Eisenhower" },
+    { "text": "Forever is composed of nows.", "author": "Emily Dickinson" }
+  ]
+}

@@ -15,6 +15,7 @@ const authPages = group("AuthLayout", [
   page(site.signup.path, "SignupPage"),
   page(site.verify.path, "VerifyEmailPage"),
   page(site.login.path, "LoginPage"),
+  page(site.goodbye.path, "GoodbyePage"),
   page(site.forgot.path, "ForgotPasswordPage"),
   page(site.reset.path, "ResetPasswordPage"),
   page(site.suspended.path, "SuspendedPage"),

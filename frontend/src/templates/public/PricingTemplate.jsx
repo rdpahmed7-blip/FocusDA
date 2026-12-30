@@ -18,7 +18,7 @@ export function PricingTemplate({ content }) {
       </ContentBand>
       <ContentBand title={comparison.title}>
         <Reveal>
-          <ComparisonTable {...comparison} />
+          <ComparisonTable {...comparison} plans={cards} />
         </Reveal>
       </ContentBand>
       <TintedBand title={upgrade.title}>

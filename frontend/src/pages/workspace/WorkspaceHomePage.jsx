@@ -9,6 +9,7 @@ import { TokenBar } from "../../components/tokens/TokenBar.jsx";
 import { DailyLimitDialog } from "../../components/workspace/AnalysisDialogs.jsx";
 import { LimitBanner, useNextAnalysisIn } from "../../components/workspace/LimitBanner.jsx";
 import { StepCards } from "../../components/workspace/StepCards.jsx";
+import { UsageRing } from "../../components/workspace/UsageRing.jsx";
 import { WelcomeBanner } from "../../components/workspace/WelcomeBanner.jsx";
 import { messages } from "../../content/site.js";
 import { useClock } from "../../hooks/useClock.js";
@@ -30,17 +31,7 @@ function UsageCard() {
   return (
     <section className="stat-card usage-card" aria-label="Usage">
       <div className="usage-count">
-        <svg className="ring" viewBox="0 0 40 40" aria-hidden="true">
-          <circle cx="20" cy="20" r="16" />
-          <circle
-            className="ring-value"
-            cx="20"
-            cy="20"
-            r="16"
-            pathLength="100"
-            strokeDasharray={`${Math.min(100, (used / limit) * 100)} 100`}
-          />
-        </svg>
+        <UsageRing used={used} limit={limit} />
         <div>
           <p className="stat-value">
             {used} of {limit}

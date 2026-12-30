@@ -39,9 +39,9 @@ function InlineText({ text }) {
 }
 
 function ItemList({ type, items }) {
-  const List = type === "steps" ? "ol" : "ul";
+  const [List, className] = type === "steps" ? ["ol", "numbered-steps"] : ["ul", `manual-${type}`];
   return (
-    <List className={`manual-${type}`}>
+    <List className={className}>
       {items.map((item) => (
         <li key={item}>
           <InlineText text={item} />

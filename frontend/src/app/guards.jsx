@@ -11,12 +11,15 @@ const ADMIN_LOGIN_PATH = "/admin/login";
 
 /** Return the screen that must replace the page for a signed-in area, if any. */
 function useBlockingScreen() {
-  const { session, me, loading, failure, endedRole, refreshMe } = useAuth();
+  const { session, me, loading, failure, endedRole, farewell, refreshMe } = useAuth();
   const location = useLocation();
 
   const reload = useCallback(() => refreshMe(session).catch(() => null), [refreshMe, session]);
 
   if (loading) return <AppLoading />;
+  if (!session && farewell) {
+    return <Navigate to={site.goodbye.path} state={farewell} replace />;
+  }
   if (!session) {
     const state = { from: location.pathname, ended: Boolean(endedRole) };
     return <Navigate to={site.login.path} state={state} replace />;
