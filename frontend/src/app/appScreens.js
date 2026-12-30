@@ -17,6 +17,7 @@ export { AdminPaymentsPage } from "../pages/admin/AdminPaymentsPage.jsx";
 export { AdminUsersPage } from "../pages/admin/AdminUsersPage.jsx";
 export { AdminLoginPage } from "../pages/auth/AdminLoginPage.jsx";
 export { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage.jsx";
+export { GoodbyePage } from "../pages/auth/GoodbyePage.jsx";
 export { LoginPage } from "../pages/auth/LoginPage.jsx";
 export { ResetPasswordPage } from "../pages/auth/ResetPasswordPage.jsx";
 export { SignupPage } from "../pages/auth/SignupPage.jsx";

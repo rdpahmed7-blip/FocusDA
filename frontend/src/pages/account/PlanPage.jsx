@@ -3,6 +3,8 @@ import { Button } from "../../components/ui/Button.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
+import { Reveal } from "../../components/ui/Reveal.jsx";
+import { UsageRing } from "../../components/workspace/UsageRing.jsx";
 import { messages, plansConfig, site, siteConfig } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useApi, useLoad } from "../../hooks/useApi.js";
@@ -18,23 +20,27 @@ const BANK_LINES = [
   ["account_title", "Account title"],
   ["account_number", "Account no."],
 ];
+/** `reached` counts the finished stages: sent, reviewed, decided. */
 const STATUS = {
   pending: {
     label: "Pending review",
     tone: "gold",
     icon: "clock",
+    reached: 1,
     text: "You will get an email when it is approved.",
   },
   approved: {
     label: "Approved",
     tone: "mint",
     icon: "check",
+    reached: 3,
     text: "Your Premium plan is active.",
   },
   rejected: {
     label: "Not matched",
     tone: "error",
     icon: "alert",
+    reached: 2,
     text: "Check the transaction ID and submit again.",
   },
 };
@@ -44,13 +50,17 @@ function UsageCard() {
   const { analyses_used: used, analyses_limit: limit, next_analysis_at: next } = usage;
   const timeLeft = used >= limit && next && formatTimeLeft(next);
   return (
-    <section className="stat-card" aria-label="Usage">
-      <p>Current plan</p>
-      <p className="stat-value">{plansConfig.plans[plan].name}</p>
-      <p>
-        {used} of {limit} used in the last 24 hours.
-      </p>
-      <progress max={limit} value={used} aria-label="Analyses used" />
+    <section className="stat-card usage-card" aria-label="Usage">
+      <div>
+        <p>Current plan</p>
+        <p className="stat-value">{plansConfig.plans[plan].name}</p>
+      </div>
+      <div className="usage-count">
+        <UsageRing used={used} limit={limit} />
+        <p>
+          {used} of {limit} used in the last 24 hours.
+        </p>
+      </div>
       {timeLeft ? <p>Next analysis available in {timeLeft}.</p> : null}
       {plan === "premium" ? <p>Premium until {formatDate(profile.premium_until)}.</p> : null}
     </section>
@@ -90,6 +100,7 @@ function PaymentForm({ onSubmitted }) {
 
   return (
     <form className="card" onSubmit={handleSubmit}>
+      <h2>Submit your payment</h2>
       <ErrorBanner error={reused ? null : error} />
       <Field label="Amount paid (Rs.)" type="number" min="1" step="1" {...field("amount")} />
       <Field
@@ -137,7 +148,7 @@ function PaymentSteps() {
   return (
     <section className="card">
       <h2>How to upgrade</h2>
-      <ol className="steps-list">
+      <ol className="numbered-steps">
         <li>Pay {formatAmount(PRICE, "Rs.")} to the account shown.</li>
         <li>Enter amount, transaction ID and name.</li>
         <li>We review within 24 hours.</li>
@@ -148,10 +159,23 @@ function PaymentSteps() {
 }
 
 function RequestStatus({ payment }) {
-  const { label, tone, icon, text } = STATUS[payment.status];
+  const { label, tone, icon, reached, text } = STATUS[payment.status];
   return (
     <section className="card">
       <h2>Request status</h2>
+      <ol className="tracker">
+        {["Submitted", "In review", payment.status === "rejected" ? label : "Approved"].map(
+          (stage, index) => (
+            <li
+              key={stage}
+              className={index < reached ? "tracker-done" : ""}
+              aria-current={index === reached ? "step" : undefined}
+            >
+              {stage}
+            </li>
+          )
+        )}
+      </ol>
       <p className="request-status">
         <span className={`chip chip-${tone}`}>
           <Icon name={icon} size={16} />
@@ -179,14 +203,20 @@ export function PlanPage() {
   }));
 
   return (
-    <LoadedPage title="Plan and upgrade" source={source}>
+    <LoadedPage
+      title="Plan and upgrade"
+      icon="package"
+      text="See your plan and its limits."
+      source={source}
+    >
       {(payments) => (
         <div className="stack">
           <div className="plan-row">
             <PlanCards cards={cards} />
             <UsageCard />
           </div>
-          <div className="two-columns">
+          {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
+          <Reveal className="two-columns">
             <PaymentSteps />
             <PaymentForm
               onSubmitted={() => {
@@ -194,8 +224,7 @@ export function PlanPage() {
                 source.reload();
               }}
             />
-          </div>
-          {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
+          </Reveal>
         </div>
       )}
     </LoadedPage>

@@ -362,6 +362,52 @@ form > .spinner-wrap {
     width 200ms var(--ease-out);
 }
 
+.icon-badge {
+  display: inline-flex;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-navy);
+  color: var(--color-mint);
+}
+
+/* Steps with a line between their numbers */
+.numbered-steps {
+  counter-reset: step;
+  list-style: none;
+}
+
+.numbered-steps li {
+  position: relative;
+  min-height: 32px;
+  padding: 4px 0 var(--space-4) var(--space-12);
+  counter-increment: step;
+}
+
+.numbered-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-teal);
+  color: var(--color-white);
+  font-weight: 600;
+}
+
+.numbered-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 36px;
+  bottom: 4px;
+  left: 15px;
+  width: 2px;
+  background: var(--color-line);
+}
+
 /* Ring that fills to a share of its circle */
 .ring {
   flex: none;

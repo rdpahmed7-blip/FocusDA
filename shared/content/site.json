@@ -318,12 +318,11 @@
     ],
     "comparison": {
       "title": "Compare plans",
-      "columns": ["Free", "Premium"],
       "rows": [
-        { "label": "Analyses per 24 hours", "values": ["1", "3"] },
-        { "label": "Data kept", "values": ["3 h", "24 h"] },
-        { "label": "History", "values": ["No", "Yes"] },
-        { "label": "File limit", "values": ["10 MB, 50,000 rows", "10 MB, 50,000 rows"] }
+        { "label": "Analyses per 24 hours", "icon": "chart", "values": ["1", "3"] },
+        { "label": "Data kept", "icon": "clock", "values": ["3 h", "24 h"] },
+        { "label": "History", "icon": "book", "values": ["No", "Yes"] },
+        { "label": "File limit", "icon": "upload", "values": ["10 MB, 50,000 rows", "10 MB, 50,000 rows"] }
       ]
     },
     "upgrade": {
@@ -614,6 +613,22 @@
     "unverified": "Verify your email to continue.",
     "resend": "Resend link",
     "waking": "Waking up the server. This can take up to a minute."
+  },
+  "goodbye": {
+    "path": "/goodbye",
+    "meta": {
+      "title": "Logged out",
+      "description": "You are logged out of FocusDA."
+    },
+    "text": "You are logged out. Your analysis stays until its time runs out.",
+    "login": {
+      "label": "Log in again",
+      "to": "/login"
+    },
+    "home": {
+      "label": "Go to the home page",
+      "to": "/"
+    }
   },
   "forgot": {
     "path": "/forgot-password",

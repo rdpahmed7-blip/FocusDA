@@ -6,7 +6,7 @@ import { Logo } from "../../components/ui/Logo.jsx";
 import { site } from "../../content/site.js";
 
 // Visitors arrive here from the website and must be able to go back to its pages.
-const PAGES_WITH_SITE_LINKS = [site.login.path, site.signup.path];
+const PAGES_WITH_SITE_LINKS = [site.login.path, site.signup.path, site.goodbye.path];
 
 export function AuthLayout() {
   const { pathname } = useLocation();
