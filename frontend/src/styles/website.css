@@ -879,14 +879,6 @@
 }
 
 /* Team */
-.team-back-name {
-  margin-bottom: var(--space-2);
-  color: var(--color-mint);
-  font-size: var(--text-h3-size);
-  line-height: var(--text-h3-line-height);
-  font-weight: 600;
-}
-
 .team-grid h2 {
   font-size: var(--text-h3-size);
   line-height: var(--text-h3-line-height);

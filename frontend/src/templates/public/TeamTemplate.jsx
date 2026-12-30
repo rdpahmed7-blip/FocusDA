@@ -19,7 +19,7 @@ function TeamMember({ name, initials, role, text, photo }) {
       }
       back={
         <>
-          <p className="team-back-name">{name}</p>
+          <p className="flip-back-title">{name}</p>
           <p>{text}</p>
         </>
       }
