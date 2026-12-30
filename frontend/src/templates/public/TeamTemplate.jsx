@@ -40,9 +40,9 @@ export function TeamTemplate({ content, contactHelp }) {
         </Reveal>
       </ContentBand>
       <section className="cta-band">
-        <div className="section-inner">
+        <Reveal className="section-inner">
           <ContactForm {...call} help={contactHelp} />
-        </div>
+        </Reveal>
       </section>
     </>
   );

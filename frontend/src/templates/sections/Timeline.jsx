@@ -4,7 +4,7 @@ import { ProductVisual } from "../../components/visuals/ProductVisuals.jsx";
 
 const START = { progress: 0, done: 0 };
 
-/** Steps in a zigzag around a line that fills while scrolling; what was reached stays filled. */
+/** Steps in a zigzag around a line that fills and empties with the scroll position. */
 export function Timeline({ title, steps }) {
   const listRef = useRef(null);
   const [{ progress, done }, setReached] = useState(START);
@@ -13,18 +13,11 @@ export function Timeline({ title, steps }) {
     const onScroll = () => {
       const middle = window.innerHeight / 2;
       const box = listRef.current.getBoundingClientRect();
-      const share = Math.min(1, (middle - box.top) / box.height);
-      const passed = [...listRef.current.querySelectorAll(".card-number")].filter(
+      const progress = Math.min(1, Math.max(0, (middle - box.top) / box.height));
+      const done = [...listRef.current.querySelectorAll(".card-number")].filter(
         (number) => number.getBoundingClientRect().top <= middle
       ).length;
-      setReached((reached) =>
-        share > reached.progress || passed > reached.done
-          ? {
-              progress: Math.max(share, reached.progress),
-              done: Math.max(passed, reached.done),
-            }
-          : reached
-      );
+      setReached({ progress, done });
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });

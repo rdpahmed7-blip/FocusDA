@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { ContentBand, TintedBand } from "../sections/Band.jsx";
 import { Accordion } from "../sections/Accordion.jsx";
 import { CardGrid } from "../sections/CardGrid.jsx";
@@ -16,13 +17,17 @@ export function PricingTemplate({ content }) {
         <PlanCards cards={cards} />
       </ContentBand>
       <ContentBand title={comparison.title}>
-        <ComparisonTable {...comparison} />
+        <Reveal>
+          <ComparisonTable {...comparison} />
+        </Reveal>
       </ContentBand>
       <TintedBand title={upgrade.title}>
         <CardGrid columns={4} cards={numberedSteps} />
       </TintedBand>
       <ContentBand title={faq.title} reading>
-        <Accordion items={faq.items} />
+        <Reveal>
+          <Accordion items={faq.items} />
+        </Reveal>
         <p className="section-link">
           <Link to={faq.link.to}>{faq.link.label}</Link>
         </p>

@@ -1,10 +1,25 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
+import { Icon } from "../../components/ui/Icon.jsx";
+import { Reveal } from "../../components/ui/Reveal.jsx";
 
 const files = import.meta.glob("../../assets/manual/*.png", { import: "default", eager: true });
 const screenshots = Object.fromEntries(
   Object.entries(files).map(([path, url]) => [path.match(/([^/]+)\.png$/)[1], url])
 );
+
+// Width and height on the page; reserving the space keeps links to later headings accurate.
+const SCREENSHOT_SIZES = {
+  account: [640, 551],
+  attributes: [288, 356],
+  chart: [468, 596],
+  report: [468, 504],
+  results: [468, 182],
+  setup: [468, 516],
+  single: [468, 572],
+  upload: [468, 280],
+  whatif: [468, 308],
+};
 
 const INLINE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/;
 
@@ -23,10 +38,10 @@ function InlineText({ text }) {
   });
 }
 
-function ItemList({ ordered, items }) {
-  const List = ordered ? "ol" : "ul";
+function ItemList({ type, items }) {
+  const List = type === "steps" ? "ol" : "ul";
   return (
-    <List>
+    <List className={`manual-${type}`}>
       {items.map((item) => (
         <li key={item}>
           <InlineText text={item} />
@@ -36,27 +51,44 @@ function ItemList({ ordered, items }) {
   );
 }
 
+function Screenshot({ name, caption }) {
+  const [width, height] = SCREENSHOT_SIZES[name];
+  return (
+    <figure>
+      <span className="manual-picture">
+        {/* The pictures have two pixels per point, so "2x" shows their text at its real size. */}
+        <img
+          srcSet={`${screenshots[name]} 2x`}
+          width={width}
+          height={height}
+          alt=""
+          loading="lazy"
+        />
+      </span>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
 function ArticleBlock({ block }) {
   switch (block.type) {
     case "heading":
-      return <h3 id={block.id}>{block.text}</h3>;
+      return <h3>{block.text}</h3>;
     case "image":
-      return (
-        <figure>
-          {/* The pictures have two pixels per point, so "2x" shows their text at its real size. */}
-          <img srcSet={`${screenshots[block.name]} 2x`} alt="" loading="lazy" />
-          <figcaption>{block.alt}</figcaption>
-        </figure>
-      );
+      return <Screenshot name={block.name} caption={block.alt} />;
     case "tip":
       return (
-        <p className="note-box">
-          <InlineText text={block.text} />
+        <p className="note-box manual-tip">
+          <Icon name="help" />
+          <span>
+            <InlineText text={block.text} />
+          </span>
         </p>
       );
     case "list":
+    case "definitions":
     case "steps":
-      return <ItemList ordered={block.type === "steps"} items={block.items} />;
+      return <ItemList type={block.type} items={block.items} />;
     default:
       return (
         <p>
@@ -68,7 +100,13 @@ function ArticleBlock({ block }) {
 
 /** Text and pictures of one manual section, for the manual page and the workspace drawer. */
 export function ManualArticle({ article }) {
-  return article.blocks.map((block, index) => (
-    <ArticleBlock key={`${article.id}-${index}`} block={block} />
+  return article.sections.map((section, index) => (
+    <section key={`${article.id}-${index}`} id={section.id} className="manual-section">
+      {section.blocks.map((block, position) => (
+        <Reveal key={position}>
+          <ArticleBlock block={block} />
+        </Reveal>
+      ))}
+    </section>
   ));
 }

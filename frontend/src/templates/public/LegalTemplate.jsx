@@ -1,3 +1,4 @@
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { formatDate } from "../../utils/format.js";
 
 /** Privacy and Terms: numbered sections with a contents list. */
@@ -21,8 +22,9 @@ export function LegalTemplate({ content, labels, launchDate }) {
             </p>
           ) : null}
           {sections.map((section, index) => (
-            <section
+            <Reveal
               key={section.id}
+              as="section"
               id={section.id}
               className={section.highlight ? "note-box" : ""}
             >
@@ -30,7 +32,7 @@ export function LegalTemplate({ content, labels, launchDate }) {
                 {index + 1}. {section.title}
               </h2>
               <p>{section.text}</p>
-            </section>
+            </Reveal>
           ))}
         </article>
       </div>

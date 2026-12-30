@@ -1,3 +1,4 @@
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { ContentBand } from "../sections/Band.jsx";
 import { CardGrid } from "../sections/CardGrid.jsx";
 import { FormCard } from "../sections/FormCard.jsx";
@@ -9,7 +10,7 @@ export function ContactTemplate({ content, supportEmail }) {
     <>
       <Hero {...hero} />
       <ContentBand>
-        <div className="contact-layout">
+        <Reveal className="contact-layout">
           <FormCard title={card.title} headingLevel="h2">
             <p>{card.text}</p>
             {supportEmail ? (
@@ -23,7 +24,7 @@ export function ContactTemplate({ content, supportEmail }) {
             )}
           </FormCard>
           <CardGrid cards={links} columns={1} />
-        </div>
+        </Reveal>
       </ContentBand>
     </>
   );
