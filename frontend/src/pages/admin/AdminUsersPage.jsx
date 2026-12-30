@@ -2,13 +2,14 @@ import { useState } from "react";
 import { USER_ACTIONS, UserActionDialog } from "../../components/admin/UserActionDialog.jsx";
 import { UserDetail } from "../../components/admin/UserDetail.jsx";
 import { UserStatus } from "../../components/admin/UserStatus.jsx";
+import { Button } from "../../components/ui/Button.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Drawer } from "../../components/ui/Drawer.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
-import { Toast } from "../../components/ui/Toast.jsx";
-import { plansConfig } from "../../content/site.js";
+import { messages, plansConfig } from "../../content/site.js";
 import { useLoad } from "../../hooks/useApi.js";
+import { useToast } from "../../state/toasts.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
 import { formatDate } from "../../utils/format.js";
 
@@ -24,7 +25,7 @@ function Users({ users, reload }) {
   const [filter, setFilter] = useState("all");
   const [openedId, setOpenedId] = useState(null);
   const [action, setAction] = useState(null);
-  const [toast, setToast] = useState("");
+  const showToast = useToast();
 
   const opened = users.find(({ id }) => id === openedId);
   const { matches } = FILTERS.find(({ value }) => value === filter);
@@ -36,7 +37,7 @@ function Users({ users, reload }) {
   const finish = async (name) => {
     await reload();
     setAction(null);
-    setToast(USER_ACTIONS[name].done);
+    showToast(USER_ACTIONS[name].done);
   };
 
   const columns = [
@@ -82,7 +83,18 @@ function Users({ users, reload }) {
         rows={rows}
         rowKey={({ id }) => id}
         rowClass={({ id }) => (id === openedId ? "row-selected" : undefined)}
-        empty="No user matches."
+        empty={messages.empty_states.user_search}
+        emptyAction={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSearch("");
+              setFilter("all");
+            }}
+          >
+            Clear search
+          </Button>
+        }
       />
       <Drawer
         open={Boolean(opened)}
@@ -100,7 +112,6 @@ function Users({ users, reload }) {
           onClose={() => setAction(null)}
         />
       ) : null}
-      <Toast message={toast} setMessage={setToast} />
     </>
   );
 }
@@ -108,7 +119,7 @@ function Users({ users, reload }) {
 export function AdminUsersPage() {
   const source = useLoad("/admin/users");
   return (
-    <LoadedPage title="Users" source={source}>
+    <LoadedPage title="Users" source={source} table>
       {(users) => <Users users={users} reload={source.reload} />}
     </LoadedPage>
   );

@@ -1,5 +1,6 @@
+import { useCallback } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { ErrorState, LoadingState } from "../components/ui/PageState.jsx";
+import { AppLoading, ErrorState } from "../components/ui/PageState.jsx";
 import { site } from "../content/site.js";
 import { NotFoundPage } from "../pages/public/NotFoundPage.jsx";
 import { useAuth } from "../state/auth.jsx";
@@ -10,19 +11,21 @@ const ADMIN_LOGIN_PATH = "/admin/login";
 
 /** Return the screen that must replace the page for a signed-in area, if any. */
 function useBlockingScreen() {
-  const { session, me, loading, failed, endedRole, refreshMe } = useAuth();
+  const { session, me, loading, failure, endedRole, refreshMe } = useAuth();
   const location = useLocation();
 
-  if (loading) return <LoadingState />;
+  const reload = useCallback(() => refreshMe(session).catch(() => null), [refreshMe, session]);
+
+  if (loading) return <AppLoading />;
   if (!session) {
     const state = { from: location.pathname, ended: Boolean(endedRole) };
     return <Navigate to={site.login.path} state={state} replace />;
   }
   if (!me) {
-    return failed ? (
-      <ErrorState onRetry={() => refreshMe(session).catch(() => null)} />
+    return failure ? (
+      <ErrorState error={failure} headingLevel="h1" onRetry={reload} />
     ) : (
-      <LoadingState />
+      <AppLoading onRetry={reload} />
     );
   }
   if (me.profile.status === "suspended") return <Navigate to={site.suspended.path} replace />;
@@ -56,11 +59,13 @@ export function RequireAdmin() {
   const blocked = useBlockingScreen();
 
   if (!session && endedRole === "admin") {
-    return <Navigate to={ADMIN_LOGIN_PATH} state={{ ended: true }} replace />;
+    return <Navigate to={ADMIN_LOGIN_PATH} state={{ from: pathname, ended: true }} replace />;
   }
   // Visitors and ordinary users must not learn that an admin area exists.
   if (!loading && (!session || (me && me.profile.role !== "admin"))) return <NotFoundPage />;
   if (blocked) return blocked;
-  if (aal !== "aal2" && pathname !== TOTP_PATH) return <Navigate to={TOTP_PATH} replace />;
+  if (aal !== "aal2" && pathname !== TOTP_PATH) {
+    return <Navigate to={TOTP_PATH} state={{ from: pathname }} replace />;
+  }
   return <Outlet />;
 }

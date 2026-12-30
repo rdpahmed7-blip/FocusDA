@@ -7,14 +7,14 @@ import { Icon } from "../ui/Icon.jsx";
 const { max_upload_mb: maxMb, max_rows: maxRows } = plansConfig.limits;
 
 /** Drop area with a Browse button for one CSV or Excel file. */
-export function UploadBox({ file, busy, onFile }) {
+export function UploadBox({ file, busy, disabled = false, onFile }) {
   const [dragging, setDragging] = useState(false);
 
   const handleDrop = (event) => {
     event.preventDefault();
     setDragging(false);
     const [dropped] = event.dataTransfer.files;
-    if (dropped && !busy) onFile(dropped);
+    if (dropped && !busy && !disabled) onFile(dropped);
   };
 
   return (
@@ -32,7 +32,7 @@ export function UploadBox({ file, busy, onFile }) {
       <p className="helper-text">
         Maximum {maxMb} MB and {formatNumber(maxRows)} rows.
       </p>
-      <FileButton label="Browse files" loading={busy} onFile={onFile} />
+      <FileButton label="Browse files" loading={busy} disabled={disabled} onFile={onFile} />
       {file ? (
         <p>
           {file.name} ({formatFileSize(file.size)})

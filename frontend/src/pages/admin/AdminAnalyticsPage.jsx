@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChartCard } from "../../components/charts/ChartCard.jsx";
 import { localSpec } from "../../components/charts/chartSpec.js";
+import { Button } from "../../components/ui/Button.jsx";
 import { ErrorState, LoadingState } from "../../components/ui/PageState.jsx";
 import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
@@ -55,7 +56,7 @@ function planSplit({ total_users: total, premium_users: premium }) {
   });
 }
 
-function Figures({ data }) {
+function Figures({ data, onChangeDates }) {
   const specs = useMemo(
     () => ({
       days: analysesPerDay(data.analyses_per_day),
@@ -76,6 +77,9 @@ function Figures({ data }) {
       {quiet ? (
         <section className="card notice-card">
           <p>{messages.empty_states.analytics}</p>
+          <Button variant="secondary" onClick={onChangeDates}>
+            Change dates
+          </Button>
         </section>
       ) : (
         <ChartCard spec={specs.days} />
@@ -88,27 +92,31 @@ function Figures({ data }) {
   );
 }
 
-function PeriodFigures({ period }) {
+function PeriodFigures({ period, onChangeDates }) {
   const { data, error, reload } = useLoad(`/admin/analytics?period=${period}`);
-  if (error) return <ErrorState message="Could not load figures." onRetry={reload} />;
-  return data ? <Figures data={data} /> : <LoadingState />;
+  if (error) return <ErrorState error={error} title="Could not load figures." onRetry={reload} />;
+  return data ? <Figures data={data} onChangeDates={onChangeDates} /> : <LoadingState onRetry={reload} />;
 }
 
 export function AdminAnalyticsPage() {
   const [period, setPeriod] = useState("30d");
+  const dates = useRef(null);
+  const showDates = () => dates.current.querySelector("[aria-pressed=true]").focus();
   return (
     <AppPage
       title="Analytics"
       actions={
-        <SegmentedControl
-          label="Date range"
-          options={PERIODS}
-          value={period}
-          onChange={setPeriod}
-        />
+        <div ref={dates}>
+          <SegmentedControl
+            label="Date range"
+            options={PERIODS}
+            value={period}
+            onChange={setPeriod}
+          />
+        </div>
       }
     >
-      <PeriodFigures period={period} />
+      <PeriodFigures period={period} onChangeDates={showDates} />
     </AppPage>
   );
 }

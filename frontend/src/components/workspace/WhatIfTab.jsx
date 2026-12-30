@@ -11,6 +11,7 @@ import { FormulaBar } from "./FormulaBar.jsx";
 import { LookupUpload } from "./LookupUpload.jsx";
 import { PredictionInputs } from "./PredictionInputs.jsx";
 import { PredictionResult } from "./PredictionResult.jsx";
+import { PredictionWait } from "./PredictionWait.jsx";
 
 const MIN_SCENARIOS = 2;
 
@@ -77,7 +78,7 @@ export function WhatIfTab({ analysis, unit }) {
   const { id, columns, inputs } = analysis;
   const [scenarios, setScenarios] = useState(() => Array(MIN_SCENARIOS).fill(emptyInputs(inputs)));
   const [formula, setFormula] = useState({ target: inputs[0], text: "" });
-  const { running, error, result, send } = usePrediction(id, "predict/what-if");
+  const { running, paused, error, result, send, retry } = usePrediction(id, "predict/what-if");
   const expression = formula.text.trim();
   const computed = expression ? formula.target : undefined;
 
@@ -95,7 +96,7 @@ export function WhatIfTab({ analysis, unit }) {
     setScenarios(scenarios.map((item, index) => (index === position ? values : item)));
 
   return (
-    <div className={result ? "result-columns" : undefined}>
+    <div className={result || running ? "result-columns" : undefined}>
       <form className="stack" onSubmit={handleSubmit}>
         <div className="scenario-grid">
           {scenarios.map((values, index) => (
@@ -124,7 +125,7 @@ export function WhatIfTab({ analysis, unit }) {
           <LookupUpload analysisId={id} />
         </details>
         <div className="button-row">
-          <Button type="submit" loading={running}>
+          <Button type="submit" loading={running} disabled={paused}>
             Compare
           </Button>
           <Button
@@ -139,6 +140,7 @@ export function WhatIfTab({ analysis, unit }) {
         </div>
         <ErrorBanner error={error} />
       </form>
+      {running ? <PredictionWait onRetry={retry} /> : null}
       {result ? (
         <Comparison predictions={result.predictions} analysis={analysis} unit={unit} />
       ) : null}

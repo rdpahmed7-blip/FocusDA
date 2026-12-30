@@ -3,11 +3,11 @@ import { Button } from "../../components/ui/Button.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
-import { Toast } from "../../components/ui/Toast.jsx";
 import { messages, plansConfig, site, siteConfig } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useApi, useLoad } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
+import { useToast } from "../../state/toasts.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
 import { PlanCards } from "../../templates/sections/PlanCards.jsx";
 import { formatAmount, formatDate, formatRecentDate, formatTimeLeft } from "../../utils/format.js";
@@ -60,7 +60,8 @@ function UsageCard() {
 function PaymentForm({ onSubmitted }) {
   const { me } = useAuth();
   const request = useApi();
-  const { running, error, run } = useAction();
+  const { running, paused, error, setError, run } = useAction();
+  const reused = error?.code === "DUPLICATE_TRANSACTION_ID";
   const [values, setValues] = useState({
     amount: String(PRICE),
     transaction_id: "",
@@ -69,7 +70,10 @@ function PaymentForm({ onSubmitted }) {
   const field = (name) => ({
     value: values[name],
     required: true,
-    onChange: (event) => setValues({ ...values, [name]: event.target.value }),
+    onChange: (event) => {
+      setError(null);
+      setValues({ ...values, [name]: event.target.value });
+    },
   });
 
   const handleSubmit = (event) => {
@@ -86,11 +90,16 @@ function PaymentForm({ onSubmitted }) {
 
   return (
     <form className="card" onSubmit={handleSubmit}>
-      <ErrorBanner error={error} />
+      <ErrorBanner error={reused ? null : error} />
       <Field label="Amount paid (Rs.)" type="number" min="1" step="1" {...field("amount")} />
-      <Field label="Transaction ID" maxLength={120} {...field("transaction_id")} />
+      <Field
+        label="Transaction ID"
+        maxLength={120}
+        error={reused ? messages.ui.transaction_id_reused : ""}
+        {...field("transaction_id")}
+      />
       <Field label="Name" maxLength={120} autoComplete="name" {...field("name")} />
-      <Button type="submit" variant="gold" block loading={running}>
+      <Button type="submit" variant="gold" block loading={running} disabled={paused}>
         Submit for review
       </Button>
     </form>
@@ -161,7 +170,7 @@ function RequestStatus({ payment }) {
 export function PlanPage() {
   const { plan } = useAuth().me;
   const source = useLoad("/payments/mine");
-  const [toast, setToast] = useState("");
+  const showToast = useToast();
 
   const cards = site.pricing.cards.map((card) => ({
     ...card,
@@ -181,13 +190,12 @@ export function PlanPage() {
             <PaymentSteps />
             <PaymentForm
               onSubmitted={() => {
-                setToast(messages.status.PAYMENT_SUBMITTED);
+                showToast(messages.status.PAYMENT_SUBMITTED);
                 source.reload();
               }}
             />
           </div>
           {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
-          <Toast message={toast} setMessage={setToast} />
         </div>
       )}
     </LoadedPage>

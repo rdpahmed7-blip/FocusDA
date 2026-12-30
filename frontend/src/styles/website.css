@@ -137,7 +137,7 @@
 
 .hero-text > *,
 .hero-enter > * {
-  animation: fade-up 500ms ease-out backwards;
+  animation: fade-up 500ms var(--ease-out) backwards;
 }
 
 .hero-text > :nth-child(2) {
@@ -179,7 +179,7 @@
   --rise: 24px;
 
   opacity: 1;
-  animation: fade-up 450ms ease-out calc(var(--order) * 70ms) backwards;
+  animation: fade-up 450ms var(--ease-out) calc(var(--order) * 70ms) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -604,12 +604,12 @@
 
 .in-view .chart-bar {
   transform: none;
-  transition: transform 600ms ease-out calc(var(--order) * 27ms);
+  transition: transform 600ms var(--ease-out) calc(var(--order) * 27ms);
 }
 
 .in-view .chart-line {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 900ms ease-out;
+  transition: stroke-dashoffset 900ms var(--ease-out);
 }
 
 .illustration {
@@ -994,7 +994,8 @@
   text-align: center;
 }
 
-.logo-pulse .logo-dot {
+.logo-pulse .logo-dot,
+.logo-pulse-loop .logo-dot {
   transform-box: fill-box;
   transform-origin: center;
   animation: pulse 800ms ease-in-out 300ms;
@@ -1004,6 +1005,15 @@
   50% {
     transform: scale(1.6);
   }
+}
+
+.logo-pulse-loop .logo-dot {
+  animation-iteration-count: infinite;
+}
+
+.message-title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
 }
 
 /* Sign up and log in */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { authErrorMessage, supabase } from "../../api/supabase.js";
+import { useLocation, useNavigate } from "react-router-dom";
+import { authError, supabase } from "../../api/supabase.js";
 import { Banner } from "../../components/ui/Banner.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Field } from "../../components/ui/Field.jsx";
@@ -14,7 +14,7 @@ import { FormCard } from "../../templates/sections/FormCard.jsx";
 const TITLE = "Two-factor verification";
 
 function valueOf({ data, error }) {
-  if (error) throw new Error(authErrorMessage(error));
+  if (error) throw authError(error);
   return data;
 }
 
@@ -47,10 +47,11 @@ function factorOnce() {
 export function TotpPage() {
   usePageMeta(TITLE);
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { refreshMe } = useAuth();
   const [factor, setFactor] = useState(null);
   const [code, setCode] = useState("");
-  const { running, error, setError, run } = useAction();
+  const { running, paused, error, setError, run } = useAction();
 
   useEffect(() => {
     factorOnce().then(setFactor, setError);
@@ -62,7 +63,7 @@ export function TotpPage() {
       valueOf(await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code }));
       const { session } = valueOf(await supabase.auth.getSession());
       await refreshMe(session);
-      navigate("/admin/payments", { replace: true });
+      navigate(state?.from ?? "/admin/payments", { replace: true });
     });
   };
 
@@ -89,7 +90,7 @@ export function TotpPage() {
             value={code}
             onChange={(event) => setCode(event.target.value)}
           />
-          <Button type="submit" block loading={running}>
+          <Button type="submit" block loading={running} disabled={paused}>
             Verify
           </Button>
         </form>

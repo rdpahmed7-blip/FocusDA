@@ -5,11 +5,12 @@ import { Button } from "../ui/Button.jsx";
 import { ErrorBanner } from "../ui/ErrorBanner.jsx";
 import { PredictionInputs } from "./PredictionInputs.jsx";
 import { PredictionResult } from "./PredictionResult.jsx";
+import { PredictionWait } from "./PredictionWait.jsx";
 
 export function SingleTab({ analysis, unit }) {
   const { columns, inputs, label } = analysis;
   const [values, setValues] = useState(() => emptyInputs(inputs));
-  const { running, error, result, send } = usePrediction(analysis.id, "predict");
+  const { running, paused, error, result, send, retry } = usePrediction(analysis.id, "predict");
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -22,11 +23,12 @@ export function SingleTab({ analysis, unit }) {
         <div className="form-grid">
           <PredictionInputs values={values} columns={columns} onChange={setValues} />
         </div>
-        <Button type="submit" loading={running}>
+        <Button type="submit" loading={running} disabled={paused}>
           Predict
         </Button>
       </form>
       <ErrorBanner error={error} />
+      {running ? <PredictionWait onRetry={retry} /> : null}
       {result ? <PredictionResult title={`Predicted ${label}`} result={result} unit={unit} /> : null}
     </div>
   );

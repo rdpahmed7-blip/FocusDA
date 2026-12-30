@@ -5,6 +5,7 @@ import { Banner } from "../../components/ui/Banner.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Field, PasswordField } from "../../components/ui/Field.jsx";
 import { site } from "../../content/site.js";
+import { useLimitPause } from "../../hooks/useLimitPause.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { BrandPanel } from "../../templates/sections/BrandPanel.jsx";
 import { FormCard } from "../../templates/sections/FormCard.jsx";
@@ -34,6 +35,7 @@ export function SignupPage() {
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
+  const { paused, check } = useLimitPause();
   const [submitting, setSubmitting] = useState(false);
 
   const validate = (name) =>
@@ -74,7 +76,9 @@ export function SignupPage() {
       return;
     }
     if (error) {
-      setFormError(authErrorMessage(error));
+      const message = authErrorMessage(error);
+      setFormError(message);
+      check(message);
       return;
     }
     navigate(site.verify.path, { state: { email: email.trim() } });
@@ -103,7 +107,7 @@ export function SignupPage() {
               />
             ))}
           </div>
-          <Button type="submit" block loading={submitting}>
+          <Button type="submit" block loading={submitting} disabled={paused}>
             {copy.button}
           </Button>
           <p className="form-note">

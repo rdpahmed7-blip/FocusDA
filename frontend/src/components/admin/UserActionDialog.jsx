@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { plansConfig } from "../../content/site.js";
+import { messages, plansConfig } from "../../content/site.js";
 import { useApi } from "../../hooks/useApi.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.jsx";
 import { Field } from "../ui/Field.jsx";
@@ -10,28 +10,31 @@ const MAX_GRANT = plansConfig.limits.admin_token_grant_max;
 export const USER_ACTIONS = {
   suspend: {
     label: "Suspend",
-    title: "Suspend this user?",
-    text: "They cannot use FocusDA until reactivated.",
+    copy: messages.dialogs.suspend,
     tone: "danger",
     done: "Account suspended.",
     applies: ({ status }) => status !== "suspended",
   },
   reactivate: {
     label: "Reactivate",
-    title: "Reactivate this account?",
+    copy: messages.dialogs.reactivate,
     done: "Account reactivated.",
     applies: ({ status }) => status === "suspended",
   },
   downgrade: {
     label: "Downgrade",
-    title: "Move this user to the Free plan?",
+    copy: messages.dialogs.downgrade,
     done: "User moved to the Free plan.",
     applies: ({ plan }) => plan === "premium",
   },
   grant: {
     label: "Grant tokens",
-    title: "Grant tokens to this user?",
-    text: `Give up to ${MAX_GRANT} extra tokens.`,
+    copy: {
+      title: "Grant tokens to this user?",
+      text: `Give up to ${MAX_GRANT} extra tokens.`,
+      cancel: "Cancel",
+      confirm: "Grant tokens",
+    },
     done: "Tokens granted.",
     applies: ({ status }) => status !== "suspended",
   },
@@ -39,7 +42,7 @@ export const USER_ACTIONS = {
 
 export function UserActionDialog({ user, name, onDone, onClose }) {
   const request = useApi();
-  const { label, title, text, tone } = USER_ACTIONS[name];
+  const { copy, tone } = USER_ACTIONS[name];
   const [grant, setGrant] = useState({ amount: "", reason: "" });
 
   const confirm = async () => {
@@ -61,10 +64,8 @@ export function UserActionDialog({ user, name, onDone, onClose }) {
 
   return (
     <ConfirmDialog
-      title={title}
-      text={text}
+      copy={copy}
       tone={tone}
-      confirm={label}
       onConfirm={confirm}
       onClose={onClose}
     >

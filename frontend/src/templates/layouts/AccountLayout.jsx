@@ -1,5 +1,6 @@
 import { Outlet, ScrollRestoration } from "react-router-dom";
 import { USER_LINKS } from "../../app/navigation.js";
+import { ConnectionBanner } from "../../components/layout/ConnectionBanner.jsx";
 import { SkipLink } from "../../components/layout/SkipLink.jsx";
 import { TopBar } from "../../components/layout/TopBar.jsx";
 import { plansConfig } from "../../content/site.js";
@@ -16,6 +17,7 @@ export function AccountLayout({ children }) {
           {plansConfig.plans[plan].name}
         </span>
       </TopBar>
+      <ConnectionBanner />
       {children}
       <main id="content" className="app-content">
         <Outlet />

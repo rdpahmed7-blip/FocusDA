@@ -29,8 +29,8 @@ const PAYMENT_COLUMNS = [
 
 function UsageAndPayments({ userId }) {
   const { data, error, reload } = useLoad(`/admin/users/${userId}`);
-  if (error) return <ErrorState message={error.message} onRetry={reload} />;
-  if (!data) return <LoadingState />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <LoadingState onRetry={reload} />;
   return (
     <>
       <StatCard label="Analyses made" value={data.analyses_total} />

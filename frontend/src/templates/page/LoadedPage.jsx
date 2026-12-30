@@ -3,7 +3,7 @@ import { ErrorState, LoadingState } from "../../components/ui/PageState.jsx";
 import { AppPage } from "./AppPage.jsx";
 
 /** Page that waits for `source` (from useLoad); `children` receives the loaded data. */
-export function LoadedPage({ source, children, ...page }) {
+export function LoadedPage({ source, table, children, ...page }) {
   const { data, error, reload } = source;
   return (
     <AppPage {...page}>
@@ -13,9 +13,9 @@ export function LoadedPage({ source, children, ...page }) {
           {children(data)}
         </>
       ) : error ? (
-        <ErrorState message={error.message} onRetry={reload} />
+        <ErrorState error={error} onRetry={reload} />
       ) : (
-        <LoadingState />
+        <LoadingState table={table} onRetry={reload} />
       )}
     </AppPage>
   );

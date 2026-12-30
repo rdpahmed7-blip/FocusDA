@@ -6,7 +6,7 @@ const SESSION_OVER = new Set(["INVALID_TOKEN", "SESSION_EXPIRED"]);
 
 /** Return a request function that carries the signed-in user's token. */
 export function useApi() {
-  const { session, endSession } = useAuth();
+  const { session, endSession, refreshMe } = useAuth();
   const accessToken = session.access_token;
   return useCallback(
     async (path, options) => {
@@ -14,10 +14,12 @@ export function useApi() {
         return await apiRequest(path, { ...options, accessToken });
       } catch (error) {
         if (SESSION_OVER.has(error.code)) endSession();
+        // The guards show the notice page once the profile says so.
+        if (error.code === "SUSPENDED_ACCOUNT") refreshMe(session).catch(() => null);
         throw error;
       }
     },
-    [accessToken, endSession]
+    [accessToken, endSession, refreshMe, session]
   );
 }
 

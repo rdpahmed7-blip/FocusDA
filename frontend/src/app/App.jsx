@@ -1,7 +1,12 @@
 import { RouterProvider } from "react-router-dom";
-import { LoadingState } from "../components/ui/PageState.jsx";
+import { AppLoading } from "../components/ui/PageState.jsx";
+import { ToastProvider } from "../state/toasts.jsx";
 import { router } from "./router.jsx";
 
 export function App() {
-  return <RouterProvider router={router} fallbackElement={<LoadingState />} />;
+  return (
+    <ToastProvider>
+      <RouterProvider router={router} fallbackElement={<AppLoading />} />
+    </ToastProvider>
+  );
 }

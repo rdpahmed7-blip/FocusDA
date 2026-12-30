@@ -7,10 +7,10 @@ import { Field } from "../../components/ui/Field.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
-import { Toast } from "../../components/ui/Toast.jsx";
 import { messages, plansConfig } from "../../content/site.js";
 import { useApi } from "../../hooks/useApi.js";
 import { useClock } from "../../hooks/useClock.js";
+import { useToast } from "../../state/toasts.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
 import { formatAmount, formatRecentDate, formatWaiting } from "../../utils/format.js";
 import { PAYMENT_STATUS, paymentCounts, paymentRows } from "../../utils/payments.js";
@@ -59,31 +59,44 @@ function WaitingTime({ since }) {
   return <span className={late ? "chip chip-gold" : undefined}>{formatWaiting(since)}</span>;
 }
 
-function ApproveDialog({ onReview, onClose }) {
+function ApproveDialog({ payment, onReview, onClose }) {
+  const [checked, setChecked] = useState(false);
+  const flagged = FLAGS.some(([flag]) => payment[flag]);
+  const copy = flagged ? messages.dialogs.approve_flagged : messages.dialogs.approve_payment;
   return (
     <ConfirmDialog
-      title="Approve this payment?"
-      text="Confirm the money was received."
-      confirm="Approve"
+      copy={copy}
+      disabled={flagged && !checked}
       onConfirm={() => onReview("approve")}
       onClose={onClose}
-    />
+    >
+      {flagged ? (
+        <label className="check-field">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(event) => setChecked(event.target.checked)}
+          />
+          {copy.check}
+        </label>
+      ) : null}
+    </ConfirmDialog>
   );
 }
 
 function RejectDialog({ onReview, onClose }) {
   const [reason, setReason] = useState("");
+  const copy = messages.dialogs.reject_payment;
   return (
     <ConfirmDialog
-      title="Reject this payment?"
-      confirm="Reject"
+      copy={copy}
       tone="danger"
       disabled={!reason.trim()}
       onConfirm={() => onReview("reject", { reason })}
       onClose={onClose}
     >
       <Field
-        label="Reason (required)"
+        label={copy.field}
         maxLength={300}
         required
         value={reason}
@@ -101,7 +114,7 @@ function Payments({ payments, reload }) {
   const [search, setSearch] = useState("");
   const [review, setReview] = useState(null);
   const [leavingId, setLeavingId] = useState(null);
-  const [toast, setToast] = useState("");
+  const showToast = useToast();
   useClock();
 
   const counts = paymentCounts(payments);
@@ -112,7 +125,7 @@ function Payments({ payments, reload }) {
     const { id } = review.payment;
     await request(`/admin/payments/${id}/${decision}`, { method: "POST", body });
     setReview(null);
-    setToast(decision === "approve" ? "Account upgraded and email sent." : "Payment rejected.");
+    showToast(decision === "approve" ? messages.toasts.payment_approved : "Payment rejected.");
     setLeavingId(id);
     // The row fades out before the new list replaces it.
     setTimeout(reload, FADE_MS);
@@ -190,8 +203,13 @@ function Payments({ payments, reload }) {
           <li>Approval upgrades the account and sends an email.</li>
         </ul>
       </section>
-      {review ? <ReviewDialog onReview={finish} onClose={() => setReview(null)} /> : null}
-      <Toast message={toast} setMessage={setToast} />
+      {review ? (
+        <ReviewDialog
+          payment={review.payment}
+          onReview={finish}
+          onClose={() => setReview(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -199,7 +217,7 @@ function Payments({ payments, reload }) {
 export function AdminPaymentsPage() {
   const source = useOutletContext();
   return (
-    <LoadedPage title="Payment requests" source={source}>
+    <LoadedPage title="Payment requests" source={source} table>
       {(payments) => <Payments payments={payments} reload={source.reload} />}
     </LoadedPage>
   );
