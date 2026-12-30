@@ -560,12 +560,17 @@ form > .spinner-wrap {
 }
 
 .flip-card-green .flip-face {
-  border-color: var(--color-teal);
-  background: color-mix(in srgb, var(--color-mint) 40%, white);
+  border-color: var(--color-line);
+  background: linear-gradient(
+    135deg,
+    var(--color-white) 45%,
+    color-mix(in srgb, var(--color-mint) 30%, white)
+  );
+  color: var(--color-ink);
 }
 
-.flip-card-green .flip-face-back {
-  background: var(--color-teal-dark);
+.flip-card-green .flip-back-title {
+  color: var(--color-teal-dark);
 }
 
 .flip-card-button {
