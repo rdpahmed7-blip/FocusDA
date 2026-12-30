@@ -1166,6 +1166,8 @@
 
 .login-split .brand-panel {
   display: grid;
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
   order: 1;
   gap: var(--space-6);
   width: 100%;
@@ -1180,9 +1182,29 @@
   color: var(--color-white);
 }
 
-.login-split .brand-panel > *,
-.login-split .brand-panel p span {
+.login-split .brand-panel > * {
   animation: fade-up 600ms var(--ease-out) backwards;
+}
+
+.login-split .brand-panel > p:nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+}
+
+.login-split .brand-panel p span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  animation: fade-up 600ms var(--ease-out) backwards;
+}
+
+.login-split .brand-panel p span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-gold);
 }
 
 .login-split .brand-panel p span:nth-child(1) {
@@ -1197,33 +1219,229 @@
   animation-delay: 450ms;
 }
 
-.floating-cards {
-  display: grid;
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
+.login-split .field-input {
+  min-height: 48px;
+  background: var(--color-light);
+  transition:
+    background-color 200ms,
+    border-color 200ms,
+    box-shadow 200ms;
 }
 
-.floating-cards .visual {
+.login-split .field-input:focus {
+  background: var(--color-white);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-mint) 40%, transparent);
+}
+
+.login-split form .btn-primary {
+  min-height: 48px;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--color-teal) 35%, transparent);
+}
+
+/* Glass chart beside the log-in form */
+.forecast-card,
+.forecast-badge {
+  border: 1px solid color-mix(in srgb, var(--color-white) 18%, transparent);
+  border-radius: var(--radius-card);
   box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
-  animation: float 7s ease-in-out infinite alternate;
 }
 
-.floating-cards .visual + .visual {
-  justify-self: end;
-  width: 62%;
-  margin-top: calc(-1 * var(--space-2));
-  animation-duration: 5s;
-  animation-direction: alternate-reverse;
+.forecast-card {
+  padding: var(--space-4) var(--space-6) var(--space-8);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-white) 14%, transparent),
+    color-mix(in srgb, var(--color-white) 4%, transparent)
+  );
 }
 
-@keyframes float {
+.forecast-card svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.forecast-label,
+.forecast-axis {
+  color: var(--color-mint);
+  font-size: var(--text-small-size);
+}
+
+.forecast-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+.forecast-axis :last-child {
+  color: var(--color-gold);
+}
+
+.forecast-card path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.forecast-card .forecast-grid,
+.forecast-card .forecast-now {
+  stroke: color-mix(in srgb, var(--color-white) 14%, transparent);
+  stroke-width: 1;
+}
+
+.forecast-card .forecast-now {
+  stroke-dasharray: 4 6;
+  stroke: color-mix(in srgb, var(--color-white) 45%, transparent);
+}
+
+.forecast-fill-top {
+  stop-color: var(--color-mint);
+  stop-opacity: 0.45;
+}
+
+.forecast-fill-bottom {
+  stop-color: var(--color-mint);
+  stop-opacity: 0;
+}
+
+.forecast-card .forecast-area {
+  fill: url("#forecast-fill");
+}
+
+.forecast-past {
+  stroke: var(--color-mint);
+  stroke-dasharray: 1;
+}
+
+.forecast-next {
+  stroke: var(--color-gold);
+  stroke-dasharray: 2 9;
+}
+
+.forecast-card .forecast-range {
+  fill: color-mix(in srgb, var(--color-gold) 22%, transparent);
+}
+
+.forecast-end,
+.forecast-pulse {
+  fill: var(--color-gold);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.forecast-pulse {
+  opacity: 0;
+}
+
+.forecast-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin-top: calc(-1 * var(--space-4));
+  padding: 0 var(--space-3);
+}
+
+.forecast-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: var(--text-small-size);
+}
+
+.forecast-badge strong {
+  display: block;
+  color: var(--color-navy);
+  font-size: var(--text-h3-size);
+}
+
+.forecast-ring {
+  width: 44px;
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 5;
+  transform: rotate(-90deg);
+}
+
+.forecast-ring-value {
+  stroke: var(--color-teal);
+  stroke-dasharray: 88 100;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-panel:not(.in-view) .forecast {
+    opacity: 0;
+  }
+}
+
+.in-view .forecast-past {
+  animation: draw 1400ms var(--ease-in-out) 400ms backwards;
+}
+
+.in-view .forecast-area {
+  animation: fade-in 900ms ease-out 1300ms backwards;
+}
+
+.in-view .forecast-future {
+  animation: uncover 1000ms var(--ease-out) 1800ms backwards;
+}
+
+.in-view .forecast-end {
+  animation: pop-in 300ms var(--ease-out) 2500ms backwards;
+}
+
+.in-view .forecast-pulse {
+  animation: spread 2400ms ease-out 2800ms infinite;
+}
+
+.in-view .forecast-ring-value {
+  animation: fill-ring 1200ms var(--ease-in-out) 1000ms backwards;
+}
+
+.in-view .forecast-badge {
+  animation:
+    fade-up 500ms var(--ease-out) 900ms backwards,
+    float 5s ease-in-out 1400ms infinite alternate;
+}
+
+.in-view .forecast-badge + .forecast-badge {
+  animation-delay: 2500ms, 3000ms;
+}
+
+@keyframes uncover {
   from {
-    transform: translateY(-6px);
+    clip-path: inset(-20% 100% -20% 0);
   }
 
   to {
-    transform: translateY(6px);
+    clip-path: inset(-20% -5% -20% 0);
+  }
+}
+
+@keyframes spread {
+  from {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(4);
+  }
+}
+
+@keyframes fill-ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes float {
+  to {
+    transform: translateY(-8px);
   }
 }
 
