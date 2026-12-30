@@ -18,6 +18,7 @@ export function FeaturesTemplate({ content }) {
           {...section}
           visual={<ProductVisual name={visual} />}
           mirrored={index % 2 === 1}
+          slide
         />
       ))}
       <TintedBand id={evaluate.id} title={evaluate.title} text={evaluate.text}>

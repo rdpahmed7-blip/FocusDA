@@ -14,15 +14,19 @@ export function AboutTemplate({ content }) {
   return (
     <>
       <Hero {...hero} />
-      <SplitPanel {...problem} visual={<WaitingIllustration />} mirrored />
-      <SplitPanel {...answer} visual={<PathIllustration />} />
+      <SplitPanel {...problem} visual={<WaitingIllustration />} mirrored slide />
+      <SplitPanel {...answer} visual={<PathIllustration />} slide />
       <section className="band band-tinted">
-        <Reveal className="section-inner">
-          <blockquote className="vision">{vision}</blockquote>
-        </Reveal>
+        <div className="section-inner">
+          <Reveal as="blockquote" itemAs="span" className="vision">
+            {vision.split(/(?<=\.) /).map((sentence) => (
+              <span key={sentence}>{sentence}</span>
+            ))}
+          </Reveal>
+        </div>
       </section>
       <ContentBand>
-        <CardGrid cards={principles} columns={4} />
+        <CardGrid cards={principles} columns={4} className="card-grid-drawn" />
       </ContentBand>
       <CtaBand {...call} />
     </>
