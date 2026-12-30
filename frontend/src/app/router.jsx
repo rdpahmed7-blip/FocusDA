@@ -1,8 +1,7 @@
 import { createBrowserRouter, redirect } from "react-router-dom";
 import { site } from "../content/site.js";
 import { manualRoute, publicRoutes } from "../pages/public/publicRoutes.jsx";
-import { ManualLayout } from "../templates/layouts/ManualLayout.jsx";
-import { PublicLayout } from "../templates/layouts/PublicLayout.jsx";
+import { WebsiteLayout } from "../templates/layouts/WebsiteLayout.jsx";
 import { LoadError } from "./LoadError.jsx";
 
 // Public pages never wait for the signed-in app or its libraries.
@@ -61,8 +60,7 @@ export const router = createBrowserRouter([
       { path: "/check-email", loader: () => redirect(site.verify.path) },
       { path: "/admin", loader: () => redirect("/admin/payments") },
       group("AppShell", [authPages, passwordPages, userPages, adminPages]),
-      { element: <ManualLayout />, children: [manualRoute] },
-      { element: <PublicLayout />, children: publicRoutes },
+      { element: <WebsiteLayout />, children: [manualRoute, ...publicRoutes] },
     ],
   },
 ]);
