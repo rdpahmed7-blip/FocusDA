@@ -17,12 +17,16 @@ export const WORKSPACE_STEPS = [
   {
     path: "/workspace/upload",
     label: "Upload & clean",
+    icon: "upload",
+    text: "Add your file.",
     manual: "upload-and-clean",
     completeWhen: "hasData",
   },
   {
     path: "/workspace/dashboard",
     label: "Dashboard",
+    icon: "chart",
+    text: "See your data as charts.",
     manual: "dashboard",
     needs: "hasData",
     completeWhen: "isTrained",
@@ -30,18 +34,36 @@ export const WORKSPACE_STEPS = [
   {
     path: "/workspace/predict",
     label: "Predict setup",
+    icon: "sliders",
+    text: "Choose what to predict.",
     manual: "predict-setup",
     needs: "hasData",
     completeWhen: "isTrained",
   },
-  { path: "/workspace/results", label: "Results", manual: "results", needs: "isTrained" },
+  {
+    path: "/workspace/results",
+    label: "Results",
+    icon: "target",
+    text: "Check how good the predictions are.",
+    manual: "results",
+    needs: "isTrained",
+  },
   {
     path: "/workspace/predictions",
     label: "Predictions",
+    icon: "trend",
+    text: "Try your own values.",
     manual: "predictions-and-plans",
     needs: "isTrained",
   },
 ];
+
+/** `progress` tells whether the analysis has data and whether it is trained. */
+export function stepState(step, index, currentIndex, progress) {
+  if (index === currentIndex) return "current";
+  if (step.needs && !progress[step.needs]) return "locked";
+  return index < currentIndex || progress[step.completeWhen] ? "done" : "open";
+}
 
 /** Position of the step an analysis has reached, for the Continue button of the workspace home. */
 export function reachedStep({ status, chart_options: chart }) {

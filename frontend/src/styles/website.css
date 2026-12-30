@@ -1561,19 +1561,6 @@
   font-size: var(--text-h3-size);
 }
 
-.forecast-ring {
-  width: 44px;
-  fill: none;
-  stroke: var(--color-line);
-  stroke-width: 5;
-  transform: rotate(-90deg);
-}
-
-.forecast-ring-value {
-  stroke: var(--color-teal);
-  stroke-dasharray: 88 100;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .brand-panel:not(.in-view) .forecast {
     opacity: 0;
@@ -1598,10 +1585,6 @@
 
 .in-view .forecast-pulse {
   animation: spread 2400ms ease-out 2800ms infinite;
-}
-
-.in-view .forecast-ring-value {
-  animation: fill-ring 1200ms var(--ease-in-out) 1000ms backwards;
 }
 
 .in-view .forecast-badge {
@@ -1632,12 +1615,6 @@
   to {
     opacity: 0;
     transform: scale(4);
-  }
-}
-
-@keyframes fill-ring {
-  from {
-    stroke-dasharray: 0 100;
   }
 }
 

@@ -37,9 +37,16 @@ export function ForecastScene() {
       </div>
       <div className="forecast-badges">
         <div className="forecast-badge">
-          <svg className="forecast-ring" viewBox="0 0 40 40" aria-hidden="true">
+          <svg className="ring" viewBox="0 0 40 40" aria-hidden="true">
             <circle cx="20" cy="20" r="16" />
-            <circle className="forecast-ring-value" cx="20" cy="20" r="16" pathLength="100" />
+            <circle
+              className="ring-value"
+              cx="20"
+              cy="20"
+              r="16"
+              pathLength="100"
+              strokeDasharray="88 100"
+            />
           </svg>
           <p>
             Accuracy <strong>88%</strong>
