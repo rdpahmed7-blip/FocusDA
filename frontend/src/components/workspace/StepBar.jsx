@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { WORKSPACE_STEPS } from "../../app/navigation.js";
+import { stepState, WORKSPACE_STEPS } from "../../app/navigation.js";
 import { manualArticles } from "../../content/manual.js";
 import { messages } from "../../content/site.js";
 import { useActiveAnalysis } from "../../state/activeAnalysis.jsx";
@@ -8,12 +8,6 @@ import { useToast } from "../../state/toasts.jsx";
 import { ManualArticle } from "../../templates/sections/ManualArticle.jsx";
 import { Drawer } from "../ui/Drawer.jsx";
 import { Icon } from "../ui/Icon.jsx";
-
-function stepState(step, index, currentIndex, analysis) {
-  if (index === currentIndex) return "current";
-  if (step.needs && !analysis[step.needs]) return "locked";
-  return index < currentIndex || analysis[step.completeWhen] ? "done" : "open";
-}
 
 function StepManual({ articleId }) {
   const [open, setOpen] = useState(false);

@@ -362,6 +362,27 @@ form > .spinner-wrap {
     width 200ms var(--ease-out);
 }
 
+/* Ring that fills to a share of its circle */
+.ring {
+  flex: none;
+  width: 44px;
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 5;
+  transform: rotate(-90deg);
+}
+
+.ring-value {
+  stroke: var(--color-teal);
+  animation: fill-ring 1200ms var(--ease-in-out) 600ms backwards;
+}
+
+@keyframes fill-ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
 /* Drawer */
 .drawer {
   width: min(320px, 100vw);

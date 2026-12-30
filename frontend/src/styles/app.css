@@ -22,15 +22,30 @@
 .top-bar-nav a {
   display: inline-flex;
   align-items: center;
+  position: relative;
   min-height: var(--layout-top-bar-height);
-  border-top: 3px solid transparent;
-  border-bottom: 3px solid transparent;
   color: var(--color-white);
   text-decoration: none;
+  transition: color 200ms;
 }
 
-.top-bar-nav a.active {
-  border-bottom-color: var(--color-gold);
+.top-bar-nav a:hover {
+  color: var(--color-mint);
+}
+
+.top-bar-nav a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transition: transform 300ms var(--ease-out);
+}
+
+.top-bar-nav a:hover::after,
+.top-bar-nav a.active::after {
+  transform: none;
 }
 
 .top-bar-title {
@@ -347,9 +362,15 @@ meter::-moz-meter-bar {
 }
 
 /* The frame of the signed-in app already gives the manual its margins. */
-.app-content > .band,
-.app-content > .band > .section-inner {
-  padding: 0;
+.app-content > .manual > .band,
+.app-content > .manual > .band > .section-inner {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.app-content > .manual > .hero {
+  padding: var(--space-8) var(--space-4);
+  border-radius: var(--radius-card);
 }
 
 .stack,
@@ -383,15 +404,216 @@ meter::-moz-meter-bar {
 /* Workspace home */
 .welcome-card {
   display: grid;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(
+      circle at 85% 100%,
+      color-mix(in srgb, var(--color-teal) 75%, transparent),
+      transparent 60%
+    ),
+    var(--color-navy);
+  color: var(--color-white);
+}
+
+.welcome-text {
+  display: grid;
   justify-items: start;
   gap: var(--space-4);
 }
 
-.card-dashed {
+.welcome-text h1 {
+  color: var(--color-white);
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line-height);
+  overflow-wrap: anywhere;
+}
+
+.welcome-text h1 span {
+  display: inline-block;
+}
+
+.welcome-text h1 span,
+.welcome-text > :not(h1) {
+  --rise: 24px;
+  animation: fade-up 700ms var(--ease-out) backwards;
+}
+
+.welcome-text .welcome-name {
+  color: var(--color-mint);
+  animation-delay: 250ms;
+}
+
+.welcome-text > p {
+  animation-delay: 550ms;
+}
+
+.welcome-text > .btn {
+  animation-delay: 750ms;
+}
+
+.welcome-visual {
+  display: none;
+}
+
+.welcome-visual .ill-navy {
+  fill: var(--color-teal);
+}
+
+.stat-card.usage-card {
+  align-content: space-evenly;
+  justify-items: stretch;
+  gap: var(--space-6);
+}
+
+.usage-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.usage-count .ring {
+  width: 80px;
+}
+
+.usage-card .token-bar {
+  margin-left: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.step-cards,
+.quick-links {
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.step-cards {
+  margin-top: var(--space-4);
+}
+
+.step-card,
+.quick-link {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 200ms var(--ease-out),
+    border-color 200ms,
+    box-shadow 200ms;
+}
+
+.step-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.step-card strong,
+.quick-link strong {
+  color: var(--color-navy);
+}
+
+.step-card-icon {
+  display: inline-flex;
+  justify-self: start;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-mint) 30%, transparent);
+  color: var(--color-teal-dark);
+}
+
+.step-card-state {
+  position: absolute;
+  top: var(--space-6);
+  right: var(--space-4);
+  color: var(--color-teal);
+}
+
+.step-card-current {
+  border-color: var(--color-teal);
+  box-shadow: inset 0 3px var(--color-teal);
+}
+
+.step-card-current .step-card-icon {
+  background: var(--color-navy);
+  color: var(--color-mint);
+}
+
+.step-card-current .step-card-state {
+  animation: nudge 1200ms ease-in-out 1200ms 3 alternate;
+}
+
+.step-card-locked {
+  background: var(--color-light);
+  cursor: not-allowed;
+}
+
+.step-card-locked .step-card-icon,
+.step-card-locked .step-card-state {
+  background: none;
+  color: color-mix(in srgb, var(--color-ink) 70%, white);
+}
+
+.quick-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.quick-link .icon {
+  flex: none;
+  color: var(--color-teal);
+}
+
+.quick-link span {
+  flex: 1;
+}
+
+.quick-link strong {
+  display: block;
+}
+
+.quick-link-arrow {
+  transition: transform 200ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step-card:not(.step-card-locked):hover,
+  .quick-link:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-teal);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+  }
+
+  .quick-link:hover .quick-link-arrow {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes nudge {
+  to {
+    transform: translateX(4px);
+  }
+}
+
+.card.card-dashed {
   border: 2px dashed var(--color-teal);
 }
 
-.card-gold {
+.card.card-gold {
   border: 2px solid var(--color-gold);
 }
 
@@ -1360,12 +1582,33 @@ details.card[open] > summary {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 
-  .welcome-row {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  .step-cards,
+  .quick-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .welcome-card {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .welcome-visual {
+    display: block;
   }
 }
 
 @media (min-width: 1024px) {
+  .welcome-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .step-cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .quick-links {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .side-nav {
     display: flex;
   }
