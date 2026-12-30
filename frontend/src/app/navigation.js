@@ -1,8 +1,11 @@
+/** Signed-in users read the manual in their account area; `/manual` belongs to the website. */
+export const ACCOUNT_MANUAL_PATH = "/account/manual";
+
 export const USER_LINKS = [
   { to: "/workspace", label: "Workspace" },
   { to: "/history", label: "History" },
   { to: "/plan", label: "Plan" },
-  { to: "/manual", label: "Manual" },
+  { to: ACCOUNT_MANUAL_PATH, label: "Manual" },
 ];
 
 export const ADMIN_LINKS = [
