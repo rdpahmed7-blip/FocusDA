@@ -1,9 +1,9 @@
 import { Reveal } from "../../components/ui/Reveal.jsx";
 
-/** C6: text on one side and a product visual on the other; `mirrored` puts the visual first. */
-export function SplitPanel({ id, title, lead, text, visual, mirrored = false }) {
+/** C6: text on one side and a product visual on the other; `mirrored` puts the visual first, `tinted` adds the light background. */
+export function SplitPanel({ id, title, lead, text, visual, mirrored = false, tinted = false }) {
   return (
-    <section className="band band-plain" id={id}>
+    <section className={`band band-${tinted ? "tinted" : "plain"}`} id={id}>
       <Reveal
         className={`section-inner split-panel ${mirrored ? "split-panel-mirrored" : ""}`}
       >

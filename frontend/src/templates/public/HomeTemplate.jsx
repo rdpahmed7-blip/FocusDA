@@ -22,7 +22,7 @@ export function HomeTemplate({ content }) {
           ))}
         </Reveal>
       </section>
-      <SplitPanel {...what} visual={<ProductVisual name="chart" />} />
+      <SplitPanel {...what} tinted visual={<ProductVisual name="chart" />} />
       <ContentBand title={why.title}>
         <BentoGrid cards={why.cards} />
       </ContentBand>
