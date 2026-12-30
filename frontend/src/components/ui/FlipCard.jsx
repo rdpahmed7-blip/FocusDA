@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import { Icon } from "./Icon.jsx";
 
-/** Card that turns over under the mouse, on a tap or from the keyboard; `green` turns slowly. */
-export function FlipCard({ label, front, back, green = false }) {
+/** Card that turns over under the mouse, on a tap or from the keyboard. */
+export function FlipCard({ label, front, back }) {
   const id = useId();
   const [flipped, setFlipped] = useState(false);
   // A tap also reports a pointer entering, which would turn the card before its click turns it back.
@@ -11,7 +11,7 @@ export function FlipCard({ label, front, back, green = false }) {
   };
   return (
     <div
-      className={`flip-card ${green ? "flip-card-green" : ""} ${flipped ? "is-flipped" : ""}`}
+      className={`flip-card ${flipped ? "is-flipped" : ""}`}
       onPointerEnter={followMouse(true)}
       onPointerLeave={followMouse(false)}
     >
