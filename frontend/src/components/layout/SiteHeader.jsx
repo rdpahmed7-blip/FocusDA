@@ -55,8 +55,10 @@ export function SiteHeader() {
       <Drawer open={menuOpen} label="Menu" onClose={closeMenu}>
         <nav className="drawer-nav" aria-label="Main">
           {navLinks}
-          <NavLink to={login.to}>{login.label}</NavLink>
-          <ButtonLink to={signup.to} block>
+          <NavLink to={login.to} onClick={closeMenu}>
+            {login.label}
+          </NavLink>
+          <ButtonLink to={signup.to} block onClick={closeMenu}>
             {signup.label}
           </ButtonLink>
         </nav>
