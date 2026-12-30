@@ -370,7 +370,9 @@
     ],
     "call": {
       "title": "Have a question for us?",
-      "button": { "label": "Contact the team", "to": "/contact" }
+      "fields": { "name": "Full name", "email": "Email", "message": "Message" },
+      "button": "Send message",
+      "sent": "Your message was sent to the team."
     }
   },
   "manual": {

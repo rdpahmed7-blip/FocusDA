@@ -492,6 +492,76 @@ form > .spinner-wrap {
   margin-top: var(--space-2);
 }
 
+.flip-card {
+  position: relative;
+  height: 100%;
+  perspective: 1200px;
+}
+
+.flip-card-inner {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 500ms var(--ease-in-out);
+}
+
+.is-flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  text-align: center;
+  backface-visibility: hidden;
+}
+
+/* Hidden while turned away so that screen readers do not read the back of a closed card. */
+.flip-face-back {
+  visibility: hidden;
+  border-color: var(--color-navy);
+  background: var(--color-navy);
+  color: var(--color-white);
+  transform: rotateY(180deg);
+  transition: visibility 500ms;
+}
+
+.is-flipped .flip-face-back {
+  visibility: visible;
+}
+
+.flip-cue {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  color: var(--color-teal);
+}
+
+.flip-card-button {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner,
+  .is-flipped .flip-card-inner,
+  .flip-face-back {
+    transform: none;
+  }
+}
+
 .card-icon {
   display: inline-flex;
   margin-bottom: var(--space-4);

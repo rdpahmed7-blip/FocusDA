@@ -4,5 +4,6 @@
   "payment_approved": "Your FocusDA Premium is active",
   "payment_rejected": "Payment request update",
   "admin_welcome": "Welcome to FocusDA Admin",
-  "premium_expiry_reminder": "Your FocusDA Premium expires soon"
+  "premium_expiry_reminder": "Your FocusDA Premium expires soon",
+  "contact_message": "New FocusDA contact message"
 }

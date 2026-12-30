@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     SIGNED_URL_TTL_SECONDS: int = 300
     EMAIL_REPLY_TO: str | None = None
+    CONTACT_EMAIL: str | None = None
     EMAIL_TIMEOUT_SECONDS: int = 10
     ADMIN_SEED_EMAILS: str | None = None
     ADMIN_PASSWORD_MIN_LENGTH: int = 12

@@ -261,6 +261,11 @@
   text-align: center;
 }
 
+.cta-band .form-card {
+  color: var(--color-ink);
+  text-align: left;
+}
+
 .cta-band .section-title {
   margin: 0;
   color: var(--color-white);
@@ -793,8 +798,12 @@
 }
 
 /* Team */
-.team-grid .feature-card {
-  text-align: center;
+.team-back-name {
+  margin-bottom: var(--space-2);
+  color: var(--color-mint);
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  font-weight: 600;
 }
 
 .team-grid h2 {
@@ -830,7 +839,7 @@
   transition: transform 200ms;
 }
 
-.feature-card:hover .avatar img {
+.flip-card:hover .avatar img {
   transform: scale(1.05);
 }
 

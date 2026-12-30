@@ -33,6 +33,9 @@
     "free_text_unique_threshold": 50,
     "classification_max_unique_numeric": 10,
     "outlier_iqr_factor": 1.5,
+    "contact_name_max_length": 100,
+    "contact_email_max_length": 254,
+    "contact_message_max_length": 2000,
     "user_password_min_length": 8,
     "admin_password_min_length": 12,
     "admin_idle_timeout_minutes": 480,
@@ -76,6 +79,14 @@
     "predict_what_if": {
       "max_requests": 20,
       "window_seconds": 60
+    },
+    "contact_sender": {
+      "max_requests": 3,
+      "window_seconds": 60
+    },
+    "contact_total": {
+      "max_requests": 30,
+      "window_seconds": 3600
     }
   }
 }

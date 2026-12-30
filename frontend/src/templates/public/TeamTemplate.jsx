@@ -1,23 +1,33 @@
+import { FlipCard } from "../../components/ui/FlipCard.jsx";
 import { Reveal } from "../../components/ui/Reveal.jsx";
 import { ContentBand } from "../sections/Band.jsx";
-import { CtaBand } from "../sections/CtaBand.jsx";
-import { FeatureCard } from "../sections/FeatureCard.jsx";
+import { ContactForm } from "../sections/ContactForm.jsx";
 import { Hero } from "../sections/Hero.jsx";
 
 function TeamMember({ name, initials, role, text, photo }) {
   return (
-    <FeatureCard>
-      <span className="avatar">
-        {photo ? <img src={photo} alt={name} loading="lazy" /> : initials}
-      </span>
-      <h2>{name}</h2>
-      <p className="team-role">{role}</p>
-      <p>{text}</p>
-    </FeatureCard>
+    <FlipCard
+      label={`What ${name} does`}
+      front={
+        <>
+          <span className="avatar">
+            {photo ? <img src={photo} alt={name} loading="lazy" /> : initials}
+          </span>
+          <h2>{name}</h2>
+          <p className="team-role">{role}</p>
+        </>
+      }
+      back={
+        <>
+          <p className="team-back-name">{name}</p>
+          <p>{text}</p>
+        </>
+      }
+    />
   );
 }
 
-export function TeamTemplate({ content }) {
+export function TeamTemplate({ content, contactHelp }) {
   const { hero, members, call } = content;
   return (
     <>
@@ -29,7 +39,11 @@ export function TeamTemplate({ content }) {
           ))}
         </Reveal>
       </ContentBand>
-      <CtaBand {...call} />
+      <section className="cta-band">
+        <div className="section-inner">
+          <ContactForm {...call} help={contactHelp} />
+        </div>
+      </section>
     </>
   );
 }
