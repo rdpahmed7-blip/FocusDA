@@ -613,6 +613,7 @@
 
 /* Goodbye after logging out */
 .goodbye,
+.admin-welcome,
 .auth-container:has(.form-card-secure) {
   background:
     radial-gradient(

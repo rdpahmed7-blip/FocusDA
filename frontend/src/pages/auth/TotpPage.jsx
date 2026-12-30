@@ -64,7 +64,7 @@ export function TotpPage() {
       valueOf(await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code }));
       const { session } = valueOf(await supabase.auth.getSession());
       await refreshMe(session);
-      navigate(state?.from ?? "/admin/payments", { replace: true });
+      navigate(state?.from ?? "/admin/payments", { replace: true, state: { welcome: true } });
     });
   };
 

@@ -57,10 +57,11 @@ export function RequireVerified() {
 }
 
 export function RequireAdmin() {
-  const { session, me, aal, loading, endedRole } = useAuth();
+  const { session, me, aal, loading, endedRole, farewell } = useAuth();
   const { pathname } = useLocation();
   const blocked = useBlockingScreen();
 
+  if (!session && farewell) return blocked;
   if (!session && endedRole === "admin") {
     return <Navigate to={ADMIN_LOGIN_PATH} state={{ from: pathname, ended: true }} replace />;
   }

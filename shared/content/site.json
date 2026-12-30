@@ -621,6 +621,7 @@
       "description": "You are logged out of FocusDA."
     },
     "text": "You are logged out. Your analysis stays until its time runs out.",
+    "admin_text": "You are logged out of the admin panel.",
     "login": {
       "label": "Log in again",
       "to": "/login"

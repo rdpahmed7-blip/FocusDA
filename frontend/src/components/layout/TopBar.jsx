@@ -20,12 +20,10 @@ export function TopBar({ home, title, links, profileLink, children }) {
   const close = () => setOpen(false);
 
   const logOut = async () => {
-    if (me.profile.role === "admin") {
-      await signOut();
-      navigate("/admin/login", { replace: true });
-      return;
-    }
-    const farewell = nextFarewell(me.profile.name);
+    const farewell = nextFarewell({
+      name: me.profile.name || title,
+      admin: me.profile.role === "admin",
+    });
     await signOut(farewell);
     navigate(site.goodbye.path, { replace: true, state: farewell });
   };

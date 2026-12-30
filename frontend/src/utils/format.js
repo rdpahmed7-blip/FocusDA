@@ -52,6 +52,8 @@ export function formatFileSize(bytes) {
     : `${formatNumber(Math.max(1, bytes / 1024), 0)} KB`;
 }
 
+export const firstName = (name) => name.trim().split(/\s+/)[0];
+
 export function fillText(template, values) {
   return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
 }
