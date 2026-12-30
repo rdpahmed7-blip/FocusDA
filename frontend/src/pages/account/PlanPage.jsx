@@ -3,6 +3,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
+import { LoadingState } from "../../components/ui/PageState.jsx";
 import { Reveal } from "../../components/ui/Reveal.jsx";
 import { UsageRing } from "../../components/workspace/UsageRing.jsx";
 import { messages, plansConfig, site, siteConfig } from "../../content/site.js";
@@ -10,7 +11,7 @@ import { useAction } from "../../hooks/useAction.js";
 import { useApi, useLoad } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
 import { useToast } from "../../state/toasts.jsx";
-import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { AppPage } from "../../templates/page/AppPage.jsx";
 import { PlanCards } from "../../templates/sections/PlanCards.jsx";
 import { formatAmount, formatDate, formatRecentDate, formatTimeLeft } from "../../utils/format.js";
 
@@ -193,7 +194,8 @@ function RequestStatus({ payment }) {
 
 export function PlanPage() {
   const { plan } = useAuth().me;
-  const source = useLoad("/payments/mine");
+  // Plans and payment must stay reachable when only the earlier requests cannot be loaded.
+  const { data: payments, error, reload } = useLoad("/payments/mine");
   const showToast = useToast();
 
   const cards = site.pricing.cards.map((card) => ({
@@ -203,30 +205,33 @@ export function PlanPage() {
   }));
 
   return (
-    <LoadedPage
-      title="Plan and upgrade"
-      icon="package"
-      text="See your plan and its limits."
-      source={source}
-    >
-      {(payments) => (
+    <AppPage title="Plan and upgrade" icon="package" text="See your plan and its limits.">
+      {payments || error ? (
         <div className="stack">
           <div className="plan-row">
             <PlanCards cards={cards} />
             <UsageCard />
           </div>
-          {payments.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
+          {error ? (
+            <section className="card">
+              <h2>Request status</h2>
+              <ErrorBanner error={error} onRetry={reload} />
+            </section>
+          ) : null}
+          {payments?.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
           <Reveal className="two-columns">
             <PaymentSteps />
             <PaymentForm
               onSubmitted={() => {
                 showToast(messages.status.PAYMENT_SUBMITTED);
-                source.reload();
+                reload();
               }}
             />
           </Reveal>
         </div>
+      ) : (
+        <LoadingState onRetry={reload} />
       )}
-    </LoadedPage>
+    </AppPage>
   );
 }

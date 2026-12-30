@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { reachedStep, WORKSPACE_STEPS } from "../../app/navigation.js";
+import { ACCOUNT_MANUAL_PATH, reachedStep, WORKSPACE_STEPS } from "../../app/navigation.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
 import { Reveal } from "../../components/ui/Reveal.jsx";
@@ -22,7 +22,7 @@ import { formatTimeLeft } from "../../utils/format.js";
 const QUICK_LINKS = [
   { to: "/history", icon: "clock", label: "History", text: "Read your saved reports." },
   { to: "/plan", icon: "package", label: "Plan", text: "See your plan and its limits." },
-  { to: "/manual", icon: "book", label: "Manual", text: "From upload to answer, step by step." },
+  { to: ACCOUNT_MANUAL_PATH, icon: "book", label: "Manual", text: "From upload to answer, step by step." },
   { to: "/profile", icon: "user", label: "Profile", text: "See and change your details." },
 ];
 
@@ -108,7 +108,7 @@ function ActiveAnalyses({ onOpen }) {
         <section className="card card-dashed notice-card">
           <p>{messages.empty_states.workspace}</p>
           <NewAnalysisButton onStart={() => onOpen(null, WORKSPACE_STEPS[0].path)} />
-          <Link to="/manual">Read the manual</Link>
+          <Link to={ACCOUNT_MANUAL_PATH}>Read the manual</Link>
         </section>
       )}
       <StepCards analysis={current} onOpen={onOpen} />

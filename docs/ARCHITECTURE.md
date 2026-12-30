@@ -108,6 +108,7 @@ focusda/
 | `/workspace/results` | Workspace + Report | Model trained |
 | `/workspace/predictions` (single, batch, what-if) | Workspace + Form | Model trained |
 | `/plan` | Account + List | Verified user |
+| `/account/manual` (same content as `/manual`) | Account | Verified user |
 | `/history`, `/history/{id}`, `/profile` | Account + List or Form | Verified; history list is premium |
 | `/admin/payments`, `/users`, `/analytics`, `/audit` | Admin + List | Admin with password changed; others see page not found |
 
