@@ -1,22 +1,10 @@
-import { useEffect, useState } from "react";
+import { useActiveSection } from "../../hooks/useActiveSection.js";
 import { useUnderline } from "../../hooks/useUnderline.js";
 
 /** Sticky tab bar for page sections; the underline slides to the section in view. */
 export function SectionTabs({ label, sections }) {
-  const [activeId, setActiveId] = useState(sections[0].id);
+  const activeId = useActiveSection(sections);
   const [listRef, underline] = useUnderline('[aria-current="true"]', activeId);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find((entry) => entry.isIntersecting);
-        if (visible) setActiveId(visible.target.id);
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-    sections.forEach((section) => observer.observe(document.getElementById(section.id)));
-    return () => observer.disconnect();
-  }, [sections]);
 
   return (
     <nav className="section-tabs" aria-label={label}>

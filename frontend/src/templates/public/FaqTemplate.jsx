@@ -1,3 +1,4 @@
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { Accordion } from "../sections/Accordion.jsx";
 import { Hero } from "../sections/Hero.jsx";
 
@@ -17,10 +18,10 @@ export function FaqTemplate({ content }) {
           </nav>
           <div className="stacked-sections">
             {categories.map((category) => (
-              <section key={category.id} id={category.id}>
+              <Reveal key={category.id} as="section" id={category.id}>
                 <h2>{category.title}</h2>
                 <Accordion items={category.items} />
-              </section>
+              </Reveal>
             ))}
           </div>
         </div>

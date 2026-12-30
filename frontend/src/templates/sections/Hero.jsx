@@ -1,11 +1,12 @@
 import { ButtonLink } from "../../components/ui/Button.jsx";
+import { Reveal } from "../../components/ui/Reveal.jsx";
 
-/** C1: opening band; two columns with a visual, or centred text without one. */
-export function Hero({ title, lead, text, primary, secondary, note, visual, display = false }) {
+/** C1: opening band; two columns with a visual, or centred text without one; `children` end the text. */
+export function Hero({ title, lead, text, primary, secondary, note, visual, display = false, children }) {
   return (
     <section className={`hero ${visual ? "hero-split" : "hero-centred"}`}>
       <div className="section-inner hero-inner">
-        <div className="hero-text">
+        <Reveal className="hero-text">
           <h1 className={display ? "display" : ""}>{title}</h1>
           {lead ? <p className="hero-lead">{lead}</p> : null}
           {text ? <p>{text}</p> : null}
@@ -22,7 +23,8 @@ export function Hero({ title, lead, text, primary, secondary, note, visual, disp
             </div>
           ) : null}
           {note ? <p className="note">{note}</p> : null}
-        </div>
+          {children}
+        </Reveal>
         {visual}
       </div>
     </section>

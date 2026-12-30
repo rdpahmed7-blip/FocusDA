@@ -4,13 +4,13 @@ const files = import.meta.glob("../../../shared/content/manual/*.md", {
   eager: true,
 });
 
-const ORDER = [
-  "getting-started",
-  "upload-and-clean",
-  "dashboard",
-  "predict-setup",
-  "results",
-  "predictions-and-plans",
+const ARTICLES = [
+  { id: "getting-started", icon: "book" },
+  { id: "upload-and-clean", icon: "upload" },
+  { id: "dashboard", icon: "chart" },
+  { id: "predict-setup", icon: "sliders" },
+  { id: "results", icon: "target" },
+  { id: "predictions-and-plans", icon: "trend" },
 ];
 
 const LIST_ITEM = /^(-|\d+\.) /;
@@ -32,27 +32,40 @@ function parseBlock(lines) {
   if (image) return { type: "image", alt: image[1], name: image[2] };
   if (first.startsWith("> ")) return { type: "tip", text: first.slice(2) };
   if (LIST_ITEM.test(first)) {
-    return {
-      type: first.startsWith("- ") ? "list" : "steps",
-      items: lines.map((line) => line.replace(LIST_ITEM, "")),
-    };
+    const items = lines.map((line) => line.replace(LIST_ITEM, ""));
+    if (!first.startsWith("- ")) return { type: "steps", items };
+    const explainsTerms = items.every((item) => item.startsWith("**"));
+    return { type: explainsTerms ? "definitions" : "list", items };
   }
   return { type: "paragraph", text: lines.join(" ") };
 }
 
-function parseArticle(id, source) {
+/** Split the blocks before every heading; the first group is the introduction. */
+function groupByHeading(blocks) {
+  return blocks.reduce(
+    (sections, block) => {
+      if (block.type === "heading") sections.push({ id: block.id, blocks: [block] });
+      else sections.at(-1).blocks.push(block);
+      return sections;
+    },
+    [{ blocks: [] }]
+  );
+}
+
+function parseArticle({ id, icon }, source) {
   // Git on Windows checks text files out with CRLF line endings.
   const text = source.replaceAll("\r\n", "\n").trim();
   const [title, ...blocks] = text.split(/\n{2,}/);
   const content = blocks.map((block) => parseBlock(block.split("\n")));
   return {
     id,
+    icon,
     title: title.replace("# ", ""),
-    blocks: content,
+    sections: groupByHeading(content),
     headings: content.filter((block) => block.type === "heading"),
   };
 }
 
-export const manualArticles = ORDER.map((id) =>
-  parseArticle(id, files[`../../../shared/content/manual/${id}.md`])
+export const manualArticles = ARTICLES.map((article) =>
+  parseArticle(article, files[`../../../shared/content/manual/${article.id}.md`])
 );

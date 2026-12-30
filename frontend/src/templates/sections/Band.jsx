@@ -1,9 +1,15 @@
+import { Reveal } from "../../components/ui/Reveal.jsx";
+
 function Band({ tone, id, title, text, reading = false, children }) {
   return (
     <section className={`band band-${tone}`} id={id}>
       <div className={`section-inner ${reading ? "reading-width" : ""}`}>
-        {title ? <h2 className="section-title">{title}</h2> : null}
-        {text ? <p className="section-text">{text}</p> : null}
+        {title ? (
+          <Reveal>
+            <h2 className="section-title">{title}</h2>
+            {text ? <p className="section-text">{text}</p> : null}
+          </Reveal>
+        ) : null}
         {children}
       </div>
     </section>
