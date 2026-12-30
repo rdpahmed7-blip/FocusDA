@@ -1,5 +1,6 @@
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { ADMIN_LINKS } from "../../app/navigation.js";
+import { AdminWelcome } from "../../components/admin/AdminWelcome.jsx";
 import { SideNav } from "../../components/layout/SideNav.jsx";
 import { ConnectionBanner } from "../../components/layout/ConnectionBanner.jsx";
 import { SkipLink } from "../../components/layout/SkipLink.jsx";
@@ -28,6 +29,7 @@ export function AdminLayout() {
 
   return (
     <div className="layout-shell">
+      <AdminWelcome />
       <SkipLink />
       <TopBar home="/admin/payments" title="Admin" links={links} />
       <ConnectionBanner />

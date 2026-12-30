@@ -1656,6 +1656,46 @@ details.card[open] > summary {
   margin-left: auto;
 }
 
+.admin-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  color: var(--color-white);
+  text-align: center;
+  animation: fade-away 600ms ease-in-out 2000ms forwards;
+}
+
+.admin-welcome > * {
+  --rise: 24px;
+  animation: fade-up 600ms var(--ease-out) backwards;
+}
+
+.admin-welcome > :nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.admin-welcome > :nth-child(3) {
+  animation-delay: 400ms;
+}
+
+.admin-welcome-title {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line-height);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}
+
 .admin-banner {
   display: flex;
   align-items: center;

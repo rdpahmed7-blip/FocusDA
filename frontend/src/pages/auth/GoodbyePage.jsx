@@ -13,7 +13,7 @@ export function GoodbyePage() {
   usePageMeta(copy.meta.title, copy.meta.description);
   const { state } = useLocation();
   const { clearFarewell } = useAuth();
-  const [{ name, greeting, quote }] = useState(() => state ?? nextFarewell());
+  const [{ name, admin, greeting, quote }] = useState(() => state ?? nextFarewell());
 
   useEffect(clearFarewell, [clearFarewell]);
 
@@ -28,7 +28,7 @@ export function GoodbyePage() {
         ) : null}
         .
       </h1>
-      <p>{copy.text}</p>
+      <p>{admin ? copy.admin_text : copy.text}</p>
       <figure className="goodbye-quote">
         <blockquote>
           {quote.text.split(" ").map((word, index) => (
@@ -40,7 +40,7 @@ export function GoodbyePage() {
         <figcaption>{quote.author}</figcaption>
       </figure>
       <div className="button-row">
-        <ButtonLink to={copy.login.to} variant="gold">
+        <ButtonLink to={admin ? "/admin/login" : copy.login.to} variant="gold">
           {copy.login.label}
         </ButtonLink>
         <ButtonLink to={copy.home.to} variant="secondary">
