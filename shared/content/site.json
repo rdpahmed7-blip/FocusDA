@@ -8,6 +8,7 @@
   },
   "header": {
     "links": [
+      { "label": "Home", "to": "/" },
       { "label": "About Product", "to": "/about-product" },
       { "label": "Features", "to": "/features" },
       { "label": "How It Works", "to": "/how-it-works" },

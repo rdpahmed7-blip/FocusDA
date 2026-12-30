@@ -1141,7 +1141,9 @@
   .site-nav,
   .site-header-actions {
     display: flex;
-    gap: var(--space-6);
+    /* Grows with the window so that every link stays on one line on small laptops. */
+    gap: clamp(var(--space-3), 5vw - 40px, var(--space-6));
+    white-space: nowrap;
   }
 
   .site-menu-button {
