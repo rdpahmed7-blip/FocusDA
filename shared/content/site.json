@@ -210,9 +210,38 @@
       "groups": [
         {
           "title": "Classification",
-          "metrics": ["Accuracy", "Precision", "Recall", "Confusion matrix"]
+          "metrics": [
+            {
+              "title": "Accuracy",
+              "text": "Out of all predictions, how many were right. 80% means 8 out of 10 were correct."
+            },
+            {
+              "title": "Precision",
+              "text": "When the model says “yes”, how often it is right. High precision means few false alarms."
+            },
+            {
+              "title": "Recall",
+              "text": "Of all the real “yes” cases, how many the model found. High recall means few are missed."
+            },
+            {
+              "title": "Confusion matrix",
+              "text": "A small table that compares the real answers with the predicted ones, so you can see where the mistakes are."
+            }
+          ]
         },
-        { "title": "Regression", "metrics": ["R-squared", "RMSE"] }
+        {
+          "title": "Regression",
+          "metrics": [
+            {
+              "title": "R-squared",
+              "text": "How much of the ups and downs in your numbers the model can explain. Closer to 1 is better."
+            },
+            {
+              "title": "RMSE",
+              "text": "How far off a prediction usually is, in the same unit as your data. Smaller is better."
+            }
+          ]
+        }
       ]
     },
     "call": { "button": { "label": "Try it free", "to": "/signup" } }

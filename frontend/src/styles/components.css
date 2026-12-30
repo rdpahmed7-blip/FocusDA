@@ -493,6 +493,8 @@ form > .spinner-wrap {
 }
 
 .flip-card {
+  --flip-time: 500ms;
+
   position: relative;
   height: 100%;
   perspective: 1200px;
@@ -502,7 +504,7 @@ form > .spinner-wrap {
   display: grid;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 500ms var(--ease-in-out);
+  transition: transform var(--flip-time) var(--ease-in-out);
 }
 
 .is-flipped .flip-card-inner {
@@ -531,7 +533,7 @@ form > .spinner-wrap {
   background: var(--color-navy);
   color: var(--color-white);
   transform: rotateY(180deg);
-  transition: visibility 500ms;
+  transition: visibility var(--flip-time);
 }
 
 .is-flipped .flip-face-back {
@@ -543,6 +545,27 @@ form > .spinner-wrap {
   top: var(--space-3);
   right: var(--space-3);
   color: var(--color-teal);
+}
+
+.flip-back-title {
+  margin-bottom: var(--space-2);
+  color: var(--color-mint);
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  font-weight: 600;
+}
+
+.flip-card-green {
+  --flip-time: 1200ms;
+}
+
+.flip-card-green .flip-face {
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-mint) 40%, white);
+}
+
+.flip-card-green .flip-face-back {
+  background: var(--color-teal-dark);
 }
 
 .flip-card-button {
