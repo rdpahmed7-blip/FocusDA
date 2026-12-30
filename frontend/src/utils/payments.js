@@ -1,5 +1,14 @@
 export const PAYMENT_STATUS = { pending: "Pending", approved: "Approved", rejected: "Rejected" };
 
+const FLAGS = { duplicate_transaction_id: "Duplicate ID", amount_mismatch: "Amount mismatch" };
+
+/** Names of the checks that a request did not pass. */
+export function paymentFlags(payment) {
+  return Object.entries(FLAGS)
+    .filter(([flag]) => payment[flag])
+    .map(([, label]) => label);
+}
+
 const isToday = (value) => new Date(value).toDateString() === new Date().toDateString();
 
 /** Requests waiting now, and those decided today. */

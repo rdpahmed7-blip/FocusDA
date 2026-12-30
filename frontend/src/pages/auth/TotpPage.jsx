@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { authError, supabase } from "../../api/supabase.js";
 import { Banner } from "../../components/ui/Banner.jsx";
 import { Button } from "../../components/ui/Button.jsx";
+import { DrawnIcon } from "../../components/ui/DrawnIcon.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
 import { site } from "../../content/site.js";
@@ -68,12 +69,16 @@ export function TotpPage() {
   };
 
   return (
-    <FormCard title={TITLE}>
+    <FormCard title={TITLE} icon={<DrawnIcon name="shield" />} secure>
       {error ? <Banner tone="error">{error.message}</Banner> : null}
       {factor === null && !error ? <Spinner label={site.states.loading} /> : null}
       {factor?.qrCode ? (
         <div className="totp-setup">
-          <p>Scan this code with your authenticator app.</p>
+          <ol className="numbered-steps">
+            <li>Open an authenticator app on your phone.</li>
+            <li>Scan this code with it.</li>
+            <li>Type the 6-digit code that the app shows.</li>
+          </ol>
           <img src={factor.qrCode} alt="Authenticator set-up code" width="200" height="200" />
           <p className="helper-text">Or enter this key: {factor.secret}</p>
         </div>

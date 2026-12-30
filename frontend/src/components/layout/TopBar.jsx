@@ -58,7 +58,7 @@ export function TopBar({ home, title, links, profileLink, children }) {
       <div className="top-bar-end">
         {children}
         <div className="top-bar-profile">
-          <Menu label={me.profile.name} icon="user" className="top-bar-button">
+          <Menu label={me.profile.name || title} icon="user" className="top-bar-button">
             {account}
           </Menu>
         </div>

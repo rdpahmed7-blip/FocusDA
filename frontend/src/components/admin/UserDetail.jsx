@@ -1,22 +1,19 @@
-import { plansConfig } from "../../content/site.js";
 import { useLoad } from "../../hooks/useApi.js";
 import { formatAmount, formatDate, formatRecentDate } from "../../utils/format.js";
 import { PAYMENT_STATUS } from "../../utils/payments.js";
 import { Button } from "../ui/Button.jsx";
 import { DataTable } from "../ui/DataTable.jsx";
+import { PlanChip } from "../ui/PlanChip.jsx";
 import { ErrorState, LoadingState } from "../ui/PageState.jsx";
 import { StatCard } from "../ui/StatCard.jsx";
+import { Person } from "./Person.jsx";
 import { USER_ACTIONS } from "./UserActionDialog.jsx";
 import { UserStatus } from "./UserStatus.jsx";
 
 const PROFILE_LINES = [
-  ["Name", ({ name }) => name],
-  ["Email", ({ email }) => email],
   ["Phone number", ({ phone }) => phone],
   ["Organization", ({ organization }) => organization],
   ["Job role", ({ job_role: role }) => role],
-  ["Plan", ({ plan }) => plansConfig.plans[plan].name],
-  ["Status", ({ status }) => <UserStatus status={status} />],
   ["Joined", ({ created_at: joined }) => formatDate(joined)],
 ];
 
@@ -33,7 +30,7 @@ function UsageAndPayments({ userId }) {
   if (!data) return <LoadingState onRetry={reload} />;
   return (
     <>
-      <StatCard label="Analyses made" value={data.analyses_total} />
+      <StatCard icon="chart" label="Analyses made" value={data.analyses_total} />
       <h3>Payment history</h3>
       <DataTable
         caption="Payment history"
@@ -41,6 +38,7 @@ function UsageAndPayments({ userId }) {
         rows={data.payments}
         rowKey={({ id }) => id}
         empty="No payments yet."
+        stacked
       />
     </>
   );
@@ -53,6 +51,11 @@ export function UserDetail({ user, onAction }) {
   );
   return (
     <div className="stack">
+      <div className="user-head">
+        <Person name={user.name} email={user.email} />
+        <PlanChip plan={user.plan} />
+        <UserStatus status={user.status} />
+      </div>
       <dl className="detail-list">
         {PROFILE_LINES.map(([label, read]) => (
           <div key={label}>
@@ -62,8 +65,8 @@ export function UserDetail({ user, onAction }) {
         ))}
       </dl>
       <div className="button-row">
-        {actions.map(([name, { label }]) => (
-          <Button key={name} variant="secondary" onClick={() => onAction(name)}>
+        {actions.map(([name, { label, tone = "secondary" }]) => (
+          <Button key={name} variant={tone} onClick={() => onAction(name)}>
             {label}
           </Button>
         ))}

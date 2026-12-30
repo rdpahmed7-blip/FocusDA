@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { homePath } from "../../app/destinations.js";
+import { DrawnIcon } from "../../components/ui/DrawnIcon.jsx";
 import { messages } from "../../content/site.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { useAuth } from "../../state/auth.jsx";
@@ -29,7 +30,7 @@ export function AdminLoginPage() {
   };
 
   return (
-    <FormCard title="Admin log in">
+    <FormCard title="Admin log in" icon={<DrawnIcon name="shield" />} secure>
       <LoginForm onSignedIn={rejectOthers} />
     </FormCard>
   );

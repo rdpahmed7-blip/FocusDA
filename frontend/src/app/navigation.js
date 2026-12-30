@@ -9,10 +9,10 @@ export const USER_LINKS = [
 ];
 
 export const ADMIN_LINKS = [
-  { to: "/admin/payments", label: "Payments" },
-  { to: "/admin/users", label: "Users" },
-  { to: "/admin/analytics", label: "Analytics" },
-  { to: "/admin/audit", label: "Audit log" },
+  { to: "/admin/payments", label: "Payments", icon: "package" },
+  { to: "/admin/users", label: "Users", icon: "users" },
+  { to: "/admin/analytics", label: "Analytics", icon: "chart" },
+  { to: "/admin/audit", label: "Audit log", icon: "shield" },
 ];
 
 /** `manual` names the manual section that explains the step. */

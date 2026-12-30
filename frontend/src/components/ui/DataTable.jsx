@@ -23,7 +23,10 @@ function Pager({ page, pages, total, onChange }) {
   );
 }
 
-/** W7: table with a navy header, 25 rows a page; `columns` are {key, label, numeric, render}. */
+/**
+ * W7: table with a navy header, 25 rows a page; `columns` are {key, label, numeric, render}.
+ * `stacked` turns each row into a card on phones.
+ */
 export function DataTable({
   caption,
   columns,
@@ -32,6 +35,7 @@ export function DataTable({
   rowClass = () => undefined,
   empty,
   emptyAction,
+  stacked = false,
 }) {
   const [chosenPage, setChosenPage] = useState(0);
   const pages = Math.ceil(rows.length / PAGE_SIZE);
@@ -51,7 +55,7 @@ export function DataTable({
   return (
     <div>
       <div className="table-scroll" role="region" aria-label={caption} tabIndex={0}>
-        <table className="data-table">
+        <table className={`data-table ${stacked ? "data-table-stacked" : ""}`}>
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
@@ -64,9 +68,9 @@ export function DataTable({
           </thead>
           <tbody>
             {rows.slice(start, start + PAGE_SIZE).map((row, index) => (
-              <tr key={rowKey(row, start + index)} className={rowClass(row)}>
-                {columns.map(({ key, numeric, render }) => (
-                  <td key={key} className={numeric ? "numeric" : undefined}>
+              <tr key={rowKey(row, start + index)} className={rowClass(row)} style={{ "--order": index }}>
+                {columns.map(({ key, label, numeric, render }) => (
+                  <td key={key} className={numeric ? "numeric" : undefined} data-label={label}>
                     {render ? render(row) : row[key]}
                   </td>
                 ))}
