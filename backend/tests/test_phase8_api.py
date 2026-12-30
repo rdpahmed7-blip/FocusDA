@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from app.config import Settings
 from app.core.errors import AppError
 from app.main import create_app
 from app.ml.cleaner import dataframe_to_csv_bytes
+from app.services.admin import SupabaseAdminRepository
 from app.services.email import ConsoleEmailProvider, EmailOutboxService
 from app.services.tokens import AnalysisQuota, TokenBalance, TokenRefundResult, TokenSpendResult
 from tests.conftest import TEST_ENV
@@ -196,6 +198,7 @@ class _FakeAnalysisRepo:
         *,
         analysis_id: UUID,
         user_id: UUID,
+        file_name: str,
         columns: list[dict[str, Any]],
         cleaning_report: dict[str, Any],
         data_path: str,
@@ -205,6 +208,7 @@ class _FakeAnalysisRepo:
             "id": str(analysis_id),
             "user_id": str(user_id),
             "status": "ready",
+            "file_name": file_name,
             "columns": columns,
             "cleaning_report": cleaning_report,
             "data_path": data_path,
@@ -348,8 +352,11 @@ class _FakeAdminRepo:
     def list_user_emails(self) -> dict[str, str]:
         return dict(self.emails)
 
-    def get_analytics_summary(self, timezone: str) -> dict[str, Any]:
-        return {"total_users": len(self.profiles), "premium_users": 0, "suspended_users": 0}
+    def count_analyses(self, user_id: UUID) -> int:
+        return 4 if str(user_id) in self.profiles else 0
+
+    def get_analytics_summary(self, timezone: str, days: int) -> dict[str, Any]:
+        return {"total_users": len(self.profiles), "days": days}
 
 
 class _FakeOutboxRepo:
@@ -486,6 +493,7 @@ def _seed_analysis(
     deps["analysis_repo"].create_analysis(
         analysis_id=aid,
         user_id=user_id,
+        file_name="sales.csv",
         columns=[
             {"name": "region", "type": "category"},
             {"name": "spend", "type": "number"},
@@ -536,7 +544,9 @@ def test_admin_returns_404_for_non_admins() -> None:
         ("GET", "/api/v1/admin/users", None),
         ("GET", "/api/v1/admin/analytics", None),
         ("GET", "/api/v1/admin/audit-log", None),
+        ("GET", f"/api/v1/admin/users/{uid}", None),
         ("POST", f"/api/v1/admin/users/{uid}/suspend", None),
+        ("POST", f"/api/v1/admin/users/{uid}/reactivate", None),
         (
             "POST",
             "/api/v1/admin/tokens/grant",
@@ -623,6 +633,16 @@ def test_csv_lookup_upload_and_formula_what_if_pipeline() -> None:
     assert batch_resp.status_code == 200
     assert "prediction" in batch_resp.text
 
+    tokens_before = deps["token_service"].tokens_left
+    missing_resp = client.post(
+        f"/api/v1/analyses/{aid}/predict/batch",
+        headers={"Authorization": "Bearer t", "Idempotency-Key": "batch-2"},
+        files={"file": ("batch.csv", io.BytesIO(b"region\nNorth\n"), "text/csv")},
+    )
+    assert missing_resp.status_code == 400
+    assert missing_resp.json()["message"] == "Your file is missing: spend."
+    assert deps["token_service"].tokens_left == tokens_before
+
     whatif_resp = client.post(
         f"/api/v1/analyses/{aid}/predict/what-if",
         headers={"Authorization": "Bearer t", "Idempotency-Key": "whatif-1"},
@@ -663,15 +683,15 @@ def test_admin_audit_logging_and_email_outbox_rows() -> None:
     assert outbox_rows[0]["recipient"] == "buyer@example.com"
     assert outbox_rows[0]["status"] == "sent"
 
-    # Suspend, downgrade, grant tokens -> all audited
-    admin_client.post(
-        f"/api/v1/admin/users/{target_user_id}/suspend",
-        headers={"Authorization": "Bearer t"},
-    )
-    admin_client.post(
-        f"/api/v1/admin/users/{target_user_id}/downgrade",
-        headers={"Authorization": "Bearer t"},
-    )
+    # Suspend, reactivate, downgrade, grant tokens -> all audited
+    statuses = [
+        admin_client.post(
+            f"/api/v1/admin/users/{target_user_id}/{action}",
+            headers={"Authorization": "Bearer t"},
+        ).json()["status"]
+        for action in ("suspend", "reactivate", "downgrade")
+    ]
+    assert statuses == ["suspended", "active", "active"]
     admin_client.post(
         "/api/v1/admin/tokens/grant",
         headers={"Authorization": "Bearer t"},
@@ -687,6 +707,7 @@ def test_admin_audit_logging_and_email_outbox_rows() -> None:
     assert actions == [
         "payment_approved",
         "user_suspended",
+        "user_reactivated",
         "user_downgraded",
         "tokens_granted",
     ]
@@ -767,6 +788,23 @@ def test_admin_payment_checks_and_user_emails() -> None:
     assert users[0]["email"] == "target@example.com"
 
 
+def test_admin_user_detail_and_analytics_period() -> None:
+    client, uid, deps = _build_client(role="admin", aal="aal2")
+    headers = {"Authorization": "Bearer t"}
+    deps["payment_repo"].create_request(
+        user_id=uid, name="A", amount=2999, transaction_id="TX-DETAIL"
+    )
+    detail = client.get(f"/api/v1/admin/users/{uid}", headers=headers).json()
+    assert set(detail) == {"analyses_total", "payments"}
+    assert detail["analyses_total"] == 4
+    assert detail["payments"][0]["transaction_id"] == "TX-DETAIL"
+
+    path = "/api/v1/admin/analytics"
+    for query, days in [("", 30), ("?period=7d", 7), ("?period=12m", 365)]:
+        assert client.get(path + query, headers=headers).json()["days"] == days
+    assert client.get(f"{path}?period=5y", headers=headers).status_code == 422
+
+
 def test_renewal_extends_from_the_current_end_date() -> None:
     ends = datetime.now(UTC) + timedelta(days=10)
     client, uid, deps = _build_client(role="admin", aal="aal2", plan="premium", premium_until=ends)
@@ -812,3 +850,14 @@ def test_oversized_upload_reports_real_size() -> None:
     assert resp.status_code == 400
     assert resp.json()["code"] == "FILE_TOO_LARGE"
     assert "12.4" in resp.json()["message"]
+
+
+def test_analysis_count_reads_the_total_from_the_range_header() -> None:
+    ranges = iter(["0-0/12", "*/0"])
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(206, json=[], headers={"Content-Range": next(ranges)})
+    )
+    repo = SupabaseAdminRepository(
+        "https://example.supabase.co", "secret", client=httpx.Client(transport=transport)
+    )
+    assert [repo.count_analyses(uuid4()) for _ in range(2)] == [12, 0]

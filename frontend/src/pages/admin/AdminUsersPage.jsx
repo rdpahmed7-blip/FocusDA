@@ -1,157 +1,104 @@
 import { useState } from "react";
-import { Button } from "../../components/ui/Button.jsx";
+import { USER_ACTIONS, UserActionDialog } from "../../components/admin/UserActionDialog.jsx";
+import { UserDetail } from "../../components/admin/UserDetail.jsx";
+import { UserStatus } from "../../components/admin/UserStatus.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
-import { Dialog } from "../../components/ui/Dialog.jsx";
-import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
+import { Drawer } from "../../components/ui/Drawer.jsx";
 import { Field } from "../../components/ui/Field.jsx";
+import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
 import { Toast } from "../../components/ui/Toast.jsx";
 import { plansConfig } from "../../content/site.js";
-import { useAction } from "../../hooks/useAction.js";
-import { useApi, useLoad } from "../../hooks/useApi.js";
+import { useLoad } from "../../hooks/useApi.js";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { formatDate } from "../../utils/format.js";
 
-const MAX_GRANT = plansConfig.limits.admin_token_grant_max;
+const FILTERS = [
+  { value: "all", label: "All", matches: () => true },
+  { value: "free", label: "Free", matches: ({ plan }) => plan === "free" },
+  { value: "premium", label: "Premium", matches: ({ plan }) => plan === "premium" },
+  { value: "suspended", label: "Suspended", matches: ({ status }) => status === "suspended" },
+];
 
-const ACTIONS = {
-  suspend: {
-    label: "Suspend",
-    text: "They will see a notice and cannot use FocusDA.",
-    done: "Account suspended.",
-    applies: ({ status }) => status !== "suspended",
-  },
-  downgrade: {
-    label: "Downgrade",
-    text: "Their account returns to the Free plan now.",
-    done: "Account downgraded.",
-    applies: ({ plan }) => plan === "premium",
-  },
-  grant: {
-    label: "Grant tokens",
-    text: `Give up to ${MAX_GRANT} extra tokens.`,
-    done: "Tokens granted.",
-    applies: ({ status }) => status !== "suspended",
-  },
-};
-
-function ActionDialog({ user, name, onConfirm, onClose }) {
-  const { label, text } = ACTIONS[name];
-  const { running, error, run } = useAction();
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  return (
-    <Dialog title={`${label}: ${user.name}`} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          run(() => onConfirm({ amount: Number(amount), reason }));
-        }}
-      >
-        <p>{text}</p>
-        <ErrorBanner error={error} />
-        {name === "grant" ? (
-          <>
-            <Field
-              label="Tokens"
-              type="number"
-              min="1"
-              max={MAX_GRANT}
-              required
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-            <Field
-              label="Reason"
-              maxLength={300}
-              required
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </>
-        ) : null}
-        <div className="button-row">
-          <Button type="submit" loading={running}>
-            {label}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-function UserTable({ users, reload }) {
-  const request = useApi();
+function Users({ users, reload }) {
   const [search, setSearch] = useState("");
-  const [dialog, setDialog] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [openedId, setOpenedId] = useState(null);
+  const [action, setAction] = useState(null);
   const [toast, setToast] = useState("");
 
-  const confirm = async (grant) => {
-    const { user, name } = dialog;
-    if (name === "grant") {
-      await request("/admin/tokens/grant", {
-        method: "POST",
-        body: { user_id: user.id, ...grant },
-      });
-    } else {
-      await request(`/admin/users/${user.id}/${name}`, { method: "POST" });
-    }
-    setDialog(null);
-    setToast(ACTIONS[name].done);
+  const opened = users.find(({ id }) => id === openedId);
+  const { matches } = FILTERS.find(({ value }) => value === filter);
+  const wanted = search.trim().toLowerCase();
+  const rows = users.filter(
+    (user) => matches(user) && (user.email ?? "").toLowerCase().includes(wanted)
+  );
+
+  const finish = async (name) => {
     await reload();
+    setAction(null);
+    setToast(USER_ACTIONS[name].done);
   };
 
   const columns = [
-    { key: "name", label: "Name" },
-    { key: "email", label: "Email" },
-    { key: "plan", label: "Plan", render: ({ plan }) => plansConfig.plans[plan].name },
     {
-      key: "status",
-      label: "Status",
-      render: ({ status }) => (
-        <span className={`chip chip-${status === "suspended" ? "error" : "mint"}`}>
-          {status === "suspended" ? "Suspended" : "Active"}
-        </span>
+      key: "name",
+      label: "Name",
+      render: ({ id, name }) => (
+        <button type="button" className="link-button" onClick={() => setOpenedId(id)}>
+          {name}
+        </button>
       ),
     },
+    { key: "email", label: "Email" },
+    { key: "organization", label: "Organization" },
+    { key: "plan", label: "Plan", render: ({ plan }) => plansConfig.plans[plan].name },
+    { key: "status", label: "Status", render: ({ status }) => <UserStatus status={status} /> },
     {
-      key: "action",
-      label: "Action",
-      render: (user) => (
-        <div className="cell-actions">
-          {Object.entries(ACTIONS)
-            .filter(([, { applies }]) => user.role !== "admin" && applies(user))
-            .map(([name, { label }]) => (
-              <Button key={name} variant="secondary" onClick={() => setDialog({ user, name })}>
-                {label}
-              </Button>
-            ))}
-        </div>
-      ),
+      key: "created_at",
+      label: "Joined",
+      render: ({ created_at: joined }) => formatDate(joined),
     },
   ];
-  const wanted = search.trim().toLowerCase();
 
   return (
     <>
-      <div className="search-field">
+      <div className="filter-row">
         <Field
           label="Search by email"
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <SegmentedControl
+          label="Filter users"
+          options={FILTERS}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
       <DataTable
         caption="Users"
         columns={columns}
-        rows={users.filter(({ email }) => (email ?? "").toLowerCase().includes(wanted))}
+        rows={rows}
         rowKey={({ id }) => id}
-        empty="No user has this email."
+        rowClass={({ id }) => (id === openedId ? "row-selected" : undefined)}
+        empty="No user matches."
       />
-      {dialog ? (
-        <ActionDialog {...dialog} onConfirm={confirm} onClose={() => setDialog(null)} />
+      <Drawer
+        open={Boolean(opened)}
+        label={opened?.name ?? "User"}
+        wide
+        onClose={() => setOpenedId(null)}
+      >
+        {opened ? <UserDetail key={opened.id} user={opened} onAction={setAction} /> : null}
+      </Drawer>
+      {action && opened ? (
+        <UserActionDialog
+          user={opened}
+          name={action}
+          onDone={finish}
+          onClose={() => setAction(null)}
+        />
       ) : null}
       <Toast message={toast} setMessage={setToast} />
     </>
@@ -162,7 +109,7 @@ export function AdminUsersPage() {
   const source = useLoad("/admin/users");
   return (
     <LoadedPage title="Users" source={source}>
-      {(users) => <UserTable users={users} reload={source.reload} />}
+      {(users) => <Users users={users} reload={source.reload} />}
     </LoadedPage>
   );
 }

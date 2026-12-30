@@ -10,7 +10,7 @@ FocusDA is a tabular data analysis and machine learning web application built wi
 - **Email**: Resend HTTPS API from FastAPI and custom SMTP from Supabase Auth
 - **Shared config/content/design**: `shared/config/`, `shared/content/`, `shared/design/`
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification, [docs/WEBSITE.md](docs/WEBSITE.md) for the public website, [docs/DESIGN.md](docs/DESIGN.md) for the signed-in screens and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the authoritative specification, [docs/WEBSITE.md](docs/WEBSITE.md) for the public website, [docs/WORKSPACE.md](docs/WORKSPACE.md) and [docs/DESIGN.md](docs/DESIGN.md) for the signed-in and admin screens and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for variant benchmark results.
 
 ### Where the templates live
 
@@ -84,8 +84,9 @@ Apply the migrations in order against your Supabase Postgres database:
 4. `supabase/migrations/0004_profile_on_signup.sql`
 5. `supabase/migrations/0005_admin_analytics.sql`
 6. `supabase/migrations/0006_api_table_access.sql`
+7. `supabase/migrations/0007_workspace_and_admin.sql`
 
-A project that already has the first three needs only 0004 to 0006.
+A project that already has the first three needs only 0004 to 0007.
 
 Seed the initial admin accounts (reads password interactively via `getpass`, never stored in files or logs):
 

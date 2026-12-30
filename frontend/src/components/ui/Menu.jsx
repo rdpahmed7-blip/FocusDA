@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.jsx";
 
 /** Button that opens a short list of buttons or links given as children. */
-export function Menu({ label, icon, className = "btn btn-secondary", children }) {
+export function Menu({ label, icon, className = "btn btn-secondary", disabled = false, children }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
 
@@ -28,6 +28,7 @@ export function Menu({ label, icon, className = "btn btn-secondary", children })
       <button
         type="button"
         className={className}
+        disabled={disabled}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

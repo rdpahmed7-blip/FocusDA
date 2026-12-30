@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import httpx
 
 AUTH_USERS_PER_PAGE = 1000
+ANALYTICS_RANGE_DAYS = {"7d": 7, "30d": 30, "12m": 365}
 
 
 class AdminRepository(Protocol):
@@ -27,7 +28,9 @@ class AdminRepository(Protocol):
 
     def list_user_emails(self) -> dict[str, str]: ...
 
-    def get_analytics_summary(self, timezone: str) -> dict[str, Any]: ...
+    def count_analyses(self, user_id: UUID) -> int: ...
+
+    def get_analytics_summary(self, timezone: str, days: int) -> dict[str, Any]: ...
 
 
 class SavedReportRepository(Protocol):
@@ -163,12 +166,23 @@ class SupabaseAdminRepository:
                 return emails
             page += 1
 
-    def get_analytics_summary(self, timezone: str) -> dict[str, Any]:
+    def count_analyses(self, user_id: UUID) -> int:
+        resp = self._request(
+            "GET",
+            "/rest/v1/analyses",
+            headers={**self._headers, "Prefer": "count=exact"},
+            params={"user_id": f"eq.{user_id}", "select": "id", "limit": "1"},
+        )
+        resp.raise_for_status()
+        # The total follows the slash, as in "0-0/12".
+        return int(resp.headers["Content-Range"].rpartition("/")[2])
+
+    def get_analytics_summary(self, timezone: str, days: int) -> dict[str, Any]:
         resp = self._request(
             "POST",
             "/rest/v1/rpc/admin_analytics",
             headers=self._headers,
-            json_body={"p_timezone": timezone},
+            json_body={"p_timezone": timezone, "p_days": days},
         )
         resp.raise_for_status()
         return resp.json()

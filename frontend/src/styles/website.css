@@ -706,15 +706,6 @@
   color: var(--color-navy);
 }
 
-.section-tabs-underline {
-  position: absolute;
-  bottom: 0;
-  height: 3px;
-  background: var(--color-teal);
-  transition:
-    left 200ms,
-    width 200ms;
-}
 
 .metric-group {
   margin-top: var(--space-8);

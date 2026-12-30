@@ -5,29 +5,14 @@ import { Button } from "../ui/Button.jsx";
 import { DataTable } from "../ui/DataTable.jsx";
 import { Dialog } from "../ui/Dialog.jsx";
 import { ErrorBanner } from "../ui/ErrorBanner.jsx";
-import { Menu } from "../ui/Menu.jsx";
 import { Spinner } from "../ui/Spinner.jsx";
+import { ExportButtons } from "./ExportButtons.jsx";
 import { chartSummary, chartTable } from "./chartText.js";
 
 const Plot = lazy(() => import("./Plot.jsx"));
 
-function ExportMenu({ spec, onExport }) {
-  const save = (name) =>
-    onExport(async () => (await import("./exportChart.js"))[name](spec));
-  return (
-    <Menu label="Export">
-      <button type="button" onClick={() => save("exportImage")}>
-        Image (PNG)
-      </button>
-      <button type="button" onClick={() => save("exportPdf")}>
-        PDF
-      </button>
-    </Menu>
-  );
-}
-
-/** One chart with its title, export menu, text summary and data table. */
-export function ChartCard({ spec, badge, axes }) {
+/** W5: one chart with its title, export buttons, text summary and data table. */
+export function ChartCard({ spec, badge, canExport = true, children }) {
   const [fullScreen, setFullScreen] = useState(false);
   const { error, run } = useAction();
   const summary = useMemo(() => chartSummary(spec), [spec]);
@@ -41,13 +26,15 @@ export function ChartCard({ spec, badge, axes }) {
   return (
     <section className="card chart-card">
       <div className="chart-head">
-        <div>
-          <h2>{spec.title}</h2>
-          {axes ? <p className="helper-text">{axes}</p> : null}
-        </div>
+        <h2>{spec.title}</h2>
         {badge}
-        <ExportMenu spec={spec} onExport={run} />
+        {canExport ? (
+          <div className="chart-exports">
+            <ExportButtons spec={spec} run={run} />
+          </div>
+        ) : null}
       </div>
+      {children}
       <ErrorBanner error={error} />
       {plot}
       <Button variant="secondary" className="full-screen-button" onClick={() => setFullScreen(true)}>

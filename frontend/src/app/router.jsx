@@ -27,17 +27,19 @@ const passwordPages = group("RequireAuth", [
 ]);
 
 const userPages = group("RequireVerified", [
-  group("WorkspaceLayout", [
-    page("/workspace", "WorkspacePage"),
-    page("/workspace/dashboard", "DashboardPage"),
-    page("/workspace/predict", "PredictSetupPage"),
-    page("/workspace/results", "ResultsPage"),
-    page("/workspace/predictions", "PredictionsPage"),
+  group("WorkspaceData", [
+    group("AccountLayout", [page("/workspace", "WorkspaceHomePage")]),
+    group("StepLayout", [
+      page("/workspace/upload", "UploadPage"),
+      page("/workspace/dashboard", "DashboardPage"),
+      page("/workspace/predict", "PredictSetupPage"),
+      page("/workspace/results", "ResultsPage"),
+      page("/workspace/predictions", "PredictionsPage"),
+    ]),
   ]),
   group("AccountLayout", [
     page("/plan", "PlanPage"),
-    page("/history", "HistoryPage"),
-    page("/history/:reportId", "HistoryReportPage"),
+    page("/history/:reportId?", "HistoryPage"),
     page("/profile", "ProfilePage"),
   ]),
 ]);

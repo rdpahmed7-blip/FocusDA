@@ -28,9 +28,9 @@ export function UploadBox({ file, busy, onFile }) {
       onDrop={handleDrop}
     >
       <Icon name="upload" size={32} />
-      <p className="upload-title">Drop your CSV or Excel file here</p>
+      <p className="upload-title">Drop your CSV or Excel file here.</p>
       <p className="helper-text">
-        Maximum {maxMb} MB and {formatNumber(maxRows)} rows
+        Maximum {maxMb} MB and {formatNumber(maxRows)} rows.
       </p>
       <FileButton label="Browse files" loading={busy} onFile={onFile} />
       {file ? (

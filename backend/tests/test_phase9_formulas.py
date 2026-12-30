@@ -228,6 +228,7 @@ def test_validate_target_input_type_and_whatif_formula_error_400() -> None:
     analysis_repo.create_analysis(
         analysis_id=aid,
         user_id=uid,
+        file_name="sales.csv",
         columns=[
             {"name": "region", "type": "category"},
             {"name": "spend", "type": "number"},

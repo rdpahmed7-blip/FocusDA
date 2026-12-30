@@ -1,66 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon.jsx";
-
-const INLINE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/;
-
-function InlineText({ text }) {
-  return text.split(INLINE).map((part, index) => {
-    if (part.startsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    const link = part.match(/^\[(.+)\]\((.+)\)$/);
-    if (link) {
-      return (
-        <Link key={index} to={link[2]}>
-          {link[1]}
-        </Link>
-      );
-    }
-    return <Fragment key={index}>{part}</Fragment>;
-  });
-}
-
-function ItemList({ ordered, items }) {
-  const List = ordered ? "ol" : "ul";
-  return (
-    <List>
-      {items.map((item) => (
-        <li key={item}>
-          <InlineText text={item} />
-        </li>
-      ))}
-    </List>
-  );
-}
-
-function ArticleBlock({ block, screenshots }) {
-  switch (block.type) {
-    case "heading":
-      return <h3 id={block.id}>{block.text}</h3>;
-    case "image":
-      return (
-        <figure>
-          {/* The pictures have two pixels per point, so "2x" shows their text at its real size. */}
-          <img srcSet={`${screenshots[block.name]} 2x`} alt="" loading="lazy" />
-          <figcaption>{block.alt}</figcaption>
-        </figure>
-      );
-    case "tip":
-      return (
-        <p className="note-box">
-          <InlineText text={block.text} />
-        </p>
-      );
-    case "list":
-    case "steps":
-      return <ItemList ordered={block.type === "steps"} items={block.items} />;
-    default:
-      return (
-        <p>
-          <InlineText text={block.text} />
-        </p>
-      );
-  }
-}
+import { ManualArticle } from "../sections/ManualArticle.jsx";
 
 function filterArticles(articles, query) {
   const needle = query.trim().toLowerCase();
@@ -74,7 +15,7 @@ function filterArticles(articles, query) {
     );
 }
 
-export function ManualTemplate({ content, articles, currentId, screenshots, onSelect }) {
+export function ManualTemplate({ content, articles, currentId, onSelect }) {
   const [query, setQuery] = useState("");
   const position = Math.max(
     0,
@@ -139,9 +80,7 @@ export function ManualTemplate({ content, articles, currentId, screenshots, onSe
 
           <article className="manual-article">
             <h2>{article.title}</h2>
-            {article.blocks.map((block, index) => (
-              <ArticleBlock key={`${article.id}-${index}`} block={block} screenshots={screenshots} />
-            ))}
+            <ManualArticle article={article} />
             <div className="manual-pager">
               {previous ? (
                 <Link className="btn btn-secondary" to={`#${previous.id}`}>

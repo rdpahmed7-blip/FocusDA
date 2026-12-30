@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { apiRequest } from "../api/client.js";
 import { supabase } from "../api/supabase.js";
 
@@ -10,6 +18,10 @@ export function AuthProvider({ children }) {
   const [aal, setAal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Role of the person whose session ended without their asking, so they can log in again.
+  const [endedRole, setEndedRole] = useState(null);
+  const role = useRef(null);
+  const leaving = useRef(false);
 
   /** Load the profile of a session; a failure is kept so screens can offer a retry. */
   const refreshMe = useCallback(async (activeSession) => {
@@ -17,6 +29,7 @@ export function AuthProvider({ children }) {
       const profile = await apiRequest("/me", { accessToken: activeSession.access_token });
       const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       setAal(data?.currentLevel ?? null);
+      role.current = profile.profile.role;
       setMe(profile);
       setFailed(false);
       return profile;
@@ -29,7 +42,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
-      if (!nextSession) {
+      if (nextSession) {
+        setEndedRole(null);
+      } else {
+        if (event === "SIGNED_OUT" && !leaving.current) setEndedRole(role.current);
         setMe(null);
         setAal(null);
       }
@@ -49,15 +65,20 @@ export function AuthProvider({ children }) {
   }, [refreshMe]);
 
   const signOut = useCallback(async () => {
+    leaving.current = true;
     await supabase.auth.signOut();
+    leaving.current = false;
     setSession(null);
     setMe(null);
     setAal(null);
   }, []);
 
+  /** Close a session the server no longer accepts, or one left idle for too long. */
+  const endSession = useCallback(() => supabase.auth.signOut({ scope: "local" }), []);
+
   const value = useMemo(
-    () => ({ session, me, aal, loading, failed, refreshMe, signOut }),
-    [session, me, aal, loading, failed, refreshMe, signOut]
+    () => ({ session, me, aal, loading, failed, endedRole, refreshMe, signOut, endSession }),
+    [session, me, aal, loading, failed, endedRole, refreshMe, signOut, endSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -146,6 +146,7 @@ class _FakeAnalysisRepo:
         *,
         analysis_id: UUID,
         user_id: UUID,
+        file_name: str,
         columns: list[dict[str, Any]],
         cleaning_report: dict[str, Any],
         data_path: str,
@@ -155,6 +156,7 @@ class _FakeAnalysisRepo:
             "id": str(analysis_id),
             "user_id": str(user_id),
             "status": "ready",
+            "file_name": file_name,
             "columns": columns,
             "cleaning_report": cleaning_report,
             "data_path": data_path,
@@ -169,6 +171,7 @@ class _FakeAnalysisRepo:
             {
                 "id": row["id"],
                 "status": row["status"],
+                "file_name": row["file_name"],
                 "columns": row["columns"],
                 "cleaning_report": row["cleaning_report"],
                 "created_at": row["created_at"],
@@ -317,6 +320,7 @@ def test_upload_stores_only_cleaned_bytes_and_lists_active(
     assert active.status_code == 200
     assert len(active.json()) == 1
     assert active.json()[0]["id"] == body["analysis_id"]
+    assert active.json()[0]["file_name"] == body["file_name"] == "original_upload.csv"
 
     # Expired analysis check stays well within retention limits.
     expires_at = datetime.fromisoformat(body["expires_at"].replace("Z", "+00:00"))

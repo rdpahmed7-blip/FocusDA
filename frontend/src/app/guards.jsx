@@ -6,14 +6,18 @@ import { useAuth } from "../state/auth.jsx";
 
 const PASSWORD_PATH = "/account/change-password";
 const TOTP_PATH = "/admin/totp";
+const ADMIN_LOGIN_PATH = "/admin/login";
 
 /** Return the screen that must replace the page for a signed-in area, if any. */
 function useBlockingScreen() {
-  const { session, me, loading, failed, refreshMe } = useAuth();
+  const { session, me, loading, failed, endedRole, refreshMe } = useAuth();
   const location = useLocation();
 
   if (loading) return <LoadingState />;
-  if (!session) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!session) {
+    const state = { from: location.pathname, ended: Boolean(endedRole) };
+    return <Navigate to={site.login.path} state={state} replace />;
+  }
   if (!me) {
     return failed ? (
       <ErrorState onRetry={() => refreshMe(session).catch(() => null)} />
@@ -47,10 +51,13 @@ export function RequireVerified() {
 }
 
 export function RequireAdmin() {
-  const { session, me, aal, loading } = useAuth();
+  const { session, me, aal, loading, endedRole } = useAuth();
   const { pathname } = useLocation();
   const blocked = useBlockingScreen();
 
+  if (!session && endedRole === "admin") {
+    return <Navigate to={ADMIN_LOGIN_PATH} state={{ ended: true }} replace />;
+  }
   // Visitors and ordinary users must not learn that an admin area exists.
   if (!loading && (!session || (me && me.profile.role !== "admin"))) return <NotFoundPage />;
   if (blocked) return blocked;

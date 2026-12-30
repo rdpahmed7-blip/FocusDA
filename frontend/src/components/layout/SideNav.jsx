@@ -1,14 +1,9 @@
-import { NavLink } from "react-router-dom";
+import { NavLinks } from "./NavLinks.jsx";
 
-export function SideNav({ title, links }) {
+export function SideNav({ label, links }) {
   return (
-    <nav className="side-nav" aria-label={title}>
-      <p className="side-nav-title">{title}</p>
-      {links.map(({ to, label }) => (
-        <NavLink key={to} to={to}>
-          {label}
-        </NavLink>
-      ))}
+    <nav className="side-nav" aria-label={label}>
+      <NavLinks links={links} />
     </nav>
   );
 }

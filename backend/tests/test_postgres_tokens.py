@@ -239,7 +239,7 @@ def test_admin_analytics_counts_activity_and_revenue(pg_dsn: str) -> None:
         psycopg.connect(pg_dsn, row_factory=dict_row, autocommit=True) as conn,
         conn.cursor() as cur,
     ):
-        cur.execute("select admin_analytics() as summary")
+        cur.execute("select admin_analytics('Asia/Karachi', 7) as summary")
         before = cur.fetchone()["summary"]
         cur.execute(
             "insert into analyses (user_id, status, expires_at) values (%s, 'ready', now())",
@@ -253,10 +253,12 @@ def test_admin_analytics_counts_activity_and_revenue(pg_dsn: str) -> None:
             """,
             (user_id,),
         )
-        cur.execute("select admin_analytics() as summary")
+        cur.execute("select admin_analytics('Asia/Karachi', 7) as summary")
         after = cur.fetchone()["summary"]
     assert after["active_users"] == before["active_users"] + 1
-    assert len(after["analyses_per_day"]) == 30
+    assert after["analyses"] == before["analyses"] + 1
+    assert after["revenue"] == before["revenue"] + 2999
+    assert len(after["analyses_per_day"]) == 7
     assert after["analyses_per_day"][-1]["count"] == before["analyses_per_day"][-1]["count"] + 1
     assert len(after["monthly_revenue"]) == 12
     assert after["monthly_revenue"][-1]["amount"] - before["monthly_revenue"][-1]["amount"] == 2999

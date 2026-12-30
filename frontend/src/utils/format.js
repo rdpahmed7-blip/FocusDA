@@ -21,13 +21,16 @@ export function formatRecentDate(value) {
   return formatDate(date);
 }
 
+function formatMinutes(minutes) {
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+}
+
 /** 2 h 41 min, or null when the time has passed */
 export function formatTimeLeft(until) {
   const milliseconds = new Date(until).getTime() - Date.now();
   if (milliseconds <= 0) return null;
-  const minutes = Math.max(1, Math.floor(milliseconds / MINUTE_MS));
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+  return formatMinutes(Math.max(1, Math.floor(milliseconds / MINUTE_MS)));
 }
 
 /** 482,000 with up to two decimals only when the value has them */
@@ -56,4 +59,9 @@ export function fillText(template, values) {
 /** 88% from the share 0.88 */
 export function formatPercent(share) {
   return `${formatNumber(share * 100, 1)}%`;
+}
+
+/** 3 h 20 min since a moment in the past */
+export function formatWaiting(since) {
+  return formatMinutes(Math.max(0, Math.floor((Date.now() - new Date(since)) / MINUTE_MS)));
 }

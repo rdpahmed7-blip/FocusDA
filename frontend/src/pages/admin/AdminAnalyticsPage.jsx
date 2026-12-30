@@ -1,62 +1,114 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChartCard } from "../../components/charts/ChartCard.jsx";
 import { localSpec } from "../../components/charts/chartSpec.js";
+import { ErrorState, LoadingState } from "../../components/ui/PageState.jsx";
+import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
+import { messages } from "../../content/site.js";
 import { useLoad } from "../../hooks/useApi.js";
-import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
-import { formatNumber } from "../../utils/format.js";
+import { AppPage } from "../../templates/page/AppPage.jsx";
 
-const COUNTS = [
-  ["active_users", "Active users"],
-  ["total_users", "All users"],
-  ["premium_users", "Premium users"],
-  ["suspended_users", "Suspended users"],
+const PERIODS = [
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "30 days" },
+  { value: "12m", label: "12 months" },
 ];
 
-function toSpecs({ analyses_per_day: days, monthly_revenue: months }) {
-  return [
-    localSpec({
-      type: "line",
-      title: "Analyses per day",
-      xTitle: "Day",
-      yTitle: "Analyses",
-      trace: { x: days.map(({ day }) => day), y: days.map(({ count }) => count) },
-    }),
-    localSpec({
-      type: "column",
-      title: "Monthly revenue",
-      xTitle: "Month",
-      yTitle: "Revenue",
-      unit: "Rs.",
-      trace: {
-        labels: months.map(({ month }) => month),
-        values: months.map(({ amount }) => amount),
-      },
-    }),
-  ];
+const TILES = [
+  ["total_users", "Total users"],
+  ["active_users", "Active users"],
+  ["premium_users", "Premium users"],
+  ["analyses", "Analyses"],
+];
+
+function analysesPerDay(days) {
+  return localSpec({
+    type: "line",
+    title: "Analyses per day",
+    xTitle: "Day",
+    yTitle: "Analyses",
+    trace: { x: days.map(({ day }) => day), y: days.map(({ count }) => count) },
+  });
 }
 
-function Analytics({ data }) {
-  const specs = useMemo(() => toSpecs(data), [data]);
+function revenueByMonth(months) {
+  return localSpec({
+    type: "column",
+    title: "Revenue by month",
+    xTitle: "Month",
+    yTitle: "Revenue",
+    unit: "Rs.",
+    trace: {
+      labels: months.map(({ month }) => month),
+      values: months.map(({ amount }) => amount),
+    },
+  });
+}
+
+function planSplit({ total_users: total, premium_users: premium }) {
+  return localSpec({
+    type: "donut",
+    title: "Free and Premium",
+    xTitle: "Plan",
+    yTitle: "Users",
+    trace: { labels: ["Free", "Premium"], values: [total - premium, premium] },
+  });
+}
+
+function Figures({ data }) {
+  const specs = useMemo(
+    () => ({
+      days: analysesPerDay(data.analyses_per_day),
+      months: revenueByMonth(data.monthly_revenue),
+      plans: planSplit(data),
+    }),
+    [data]
+  );
+  const quiet = data.analyses === 0 && data.revenue === 0;
   return (
     <div className="stack">
-      <div className="stat-grid">
-        {COUNTS.map(([key, label]) => (
-          <StatCard key={key} large label={label} value={formatNumber(data[key])} />
+      <div className="stat-grid stat-grid-five">
+        {TILES.map(([key, label]) => (
+          <StatCard key={key} label={label} value={data[key]} />
         ))}
+        <StatCard label="Revenue (Rs.)" value={data.revenue} />
       </div>
-      {specs.map((spec) => (
-        <ChartCard key={spec.title} spec={spec} />
-      ))}
+      {quiet ? (
+        <section className="card notice-card">
+          <p>{messages.empty_states.analytics}</p>
+        </section>
+      ) : (
+        <ChartCard spec={specs.days} />
+      )}
+      <div className="two-columns">
+        <ChartCard spec={specs.months} />
+        <ChartCard spec={specs.plans} />
+      </div>
     </div>
   );
 }
 
+function PeriodFigures({ period }) {
+  const { data, error, reload } = useLoad(`/admin/analytics?period=${period}`);
+  if (error) return <ErrorState message="Could not load figures." onRetry={reload} />;
+  return data ? <Figures data={data} /> : <LoadingState />;
+}
+
 export function AdminAnalyticsPage() {
-  const source = useLoad("/admin/analytics");
+  const [period, setPeriod] = useState("30d");
   return (
-    <LoadedPage title="Analytics" source={source}>
-      {(data) => <Analytics data={data} />}
-    </LoadedPage>
+    <AppPage
+      title="Analytics"
+      actions={
+        <SegmentedControl
+          label="Date range"
+          options={PERIODS}
+          value={period}
+          onChange={setPeriod}
+        />
+      }
+    >
+      <PeriodFigures period={period} />
+    </AppPage>
   );
 }

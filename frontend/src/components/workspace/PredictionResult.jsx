@@ -1,11 +1,15 @@
-import { predictionText } from "../../utils/predictions.js";
+import { formatAmount } from "../../utils/format.js";
+import { StatCard } from "../ui/StatCard.jsx";
 
 export function PredictionResult({ title, result, unit }) {
   return (
-    <div className="stat-card stat-card-large" role="status">
-      <p>{title}</p>
-      <p className="stat-value">{predictionText(result.prediction, unit)}</p>
+    <StatCard
+      label={title}
+      value={result.prediction}
+      format={(value) => formatAmount(value, unit)}
+      role="status"
+    >
       {result.range_label ? <span className="chip chip-mint">{result.range_label}</span> : null}
-    </div>
+    </StatCard>
   );
 }

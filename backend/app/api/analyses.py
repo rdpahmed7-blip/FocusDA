@@ -224,6 +224,7 @@ async def create_analysis(
         analysis_repo.create_analysis(
             analysis_id=analysis_id,
             user_id=user.id,
+            file_name=filename,
             columns=clean_result.columns,
             cleaning_report=clean_result.cleaning_report,
             data_path=data_path,
@@ -251,6 +252,7 @@ async def create_analysis(
 
     return CreateAnalysisResponse(
         analysis_id=analysis_id,
+        file_name=filename,
         columns=clean_result.columns,
         cleaning_report=clean_result.cleaning_report,
         expires_at=expires_at,
@@ -447,8 +449,8 @@ def train_analysis_model(
                 raise AppError(
                     400,
                     "INVALID_TRAINING_CONFIG",
+                    load_messages()["status"]["TRAINING_FAILED"],
                     str(exc),
-                    "Check your label and input columns and try again.",
                 ) from exc
             raise
 

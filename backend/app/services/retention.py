@@ -132,6 +132,7 @@ class SupabaseRetentionRepository:
             params={"id": f"eq.{analysis_id}"},
             json_body={
                 "deleted_at": now.isoformat(),
+                "file_name": None,
                 "columns": [],
                 "cleaning_report": {},
                 "label": None,

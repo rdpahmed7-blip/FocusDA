@@ -4,7 +4,7 @@ See what has already happened in your data. Charts are free: they never use toke
 
 ## Make a chart
 
-1. Click one or two names in the **Attributes** list. An attribute is a column of your file.
+1. Click one or two names in the **Attributes** list, or drag them to **X** or **Y**. An attribute is a column of your file.
 2. FocusDA draws the chart that suits them best.
 
 ![Two attributes chosen from the list](attributes)
@@ -21,13 +21,13 @@ In our shop, choosing region and revenue shows which region sells the most.
 
 ## Change the chart
 
-- **Change chart**, below the chart, lists the other chart types that suit your data.
-- **Chart options** lets you sort, change colours, show labels, or group dates by day, month or year.
-- **Save this view** keeps a chart so you can come back to it while you work.
+- **Change chart** lists the other chart types that suit your data.
+- **Group dates by**, under the attributes, shows a date by day, month or year.
+- **Chart options** lets you sort, change colours and show labels.
+- **New view** opens another tab, so you can keep several charts while you work.
 
 ## Save a chart to your computer
 
-1. Click **Export** at the top of the chart.
-2. Choose **Image (PNG)** or **PDF**.
+Click **Export image** or **Export PDF** above the chart.
 
 When you are ready, click **Continue to prediction**.
