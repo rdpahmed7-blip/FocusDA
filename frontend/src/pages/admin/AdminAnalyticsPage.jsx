@@ -3,6 +3,7 @@ import { ChartCard } from "../../components/charts/ChartCard.jsx";
 import { localSpec } from "../../components/charts/chartSpec.js";
 import { Button } from "../../components/ui/Button.jsx";
 import { ErrorState, LoadingState } from "../../components/ui/PageState.jsx";
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
 import { messages } from "../../content/site.js";
@@ -16,10 +17,10 @@ const PERIODS = [
 ];
 
 const TILES = [
-  ["total_users", "Total users"],
-  ["active_users", "Active users"],
-  ["premium_users", "Premium users"],
-  ["analyses", "Analyses"],
+  ["total_users", "Total users", "users"],
+  ["active_users", "Active users", "user"],
+  ["premium_users", "Premium users", "trend"],
+  ["analyses", "Analyses", "chart"],
 ];
 
 function analysesPerDay(days) {
@@ -68,12 +69,12 @@ function Figures({ data, onChangeDates }) {
   const quiet = data.analyses === 0 && data.revenue === 0;
   return (
     <div className="stack">
-      <div className="stat-grid stat-grid-five">
-        {TILES.map(([key, label]) => (
-          <StatCard key={key} label={label} value={data[key]} />
+      <Reveal className="stat-grid stat-grid-five">
+        {TILES.map(([key, label, icon]) => (
+          <StatCard key={key} icon={icon} label={label} value={data[key]} />
         ))}
-        <StatCard label="Revenue (Rs.)" value={data.revenue} />
-      </div>
+        <StatCard icon="package" label="Revenue (Rs.)" value={data.revenue} />
+      </Reveal>
       {quiet ? (
         <section className="card notice-card">
           <p>{messages.empty_states.analytics}</p>
@@ -105,6 +106,8 @@ export function AdminAnalyticsPage() {
   return (
     <AppPage
       title="Analytics"
+      icon="chart"
+      text="Track how the product is doing."
       actions={
         <div ref={dates}>
           <SegmentedControl

@@ -1,10 +1,15 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { PaymentFlags } from "../../components/admin/PaymentFlags.jsx";
+import { PaymentsBanner } from "../../components/admin/PaymentsBanner.jsx";
+import { PaymentSummary } from "../../components/admin/PaymentSummary.jsx";
+import { Person } from "../../components/admin/Person.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
+import { CopyButton } from "../../components/ui/CopyButton.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Field } from "../../components/ui/Field.jsx";
-import { Icon } from "../../components/ui/Icon.jsx";
+import { Reveal } from "../../components/ui/Reveal.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
 import { messages, plansConfig } from "../../content/site.js";
@@ -13,34 +18,33 @@ import { useClock } from "../../hooks/useClock.js";
 import { useToast } from "../../state/toasts.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
 import { formatAmount, formatRecentDate, formatWaiting } from "../../utils/format.js";
-import { PAYMENT_STATUS, paymentCounts, paymentRows } from "../../utils/payments.js";
+import { PAYMENT_STATUS, paymentCounts, paymentFlags, paymentRows } from "../../utils/payments.js";
 
 const LATE_AFTER_MS = 20 * 60 * 60_000;
 const FADE_MS = 250;
-const FLAGS = [
-  ["duplicate_transaction_id", "Duplicate ID"],
-  ["amount_mismatch", "Amount mismatch"],
-];
 
 const BASE_COLUMNS = [
-  { key: "email", label: "User" },
-  { key: "amount", label: "Amount", render: ({ amount }) => formatAmount(amount, "Rs.") },
+  {
+    key: "email",
+    label: "User",
+    render: ({ name, email }) => <Person name={name} email={email} />,
+  },
+  {
+    key: "amount",
+    label: "Amount",
+    render: ({ amount }) => <span className="nowrap">{formatAmount(amount, "Rs.")}</span>,
+  },
   {
     key: "transaction_id",
     label: "Transaction ID",
     render: (row) => (
       <>
         {row.transaction_id}{" "}
-        {FLAGS.filter(([flag]) => row[flag]).map(([flag, label]) => (
-          <span key={flag} className="chip chip-gold">
-            <Icon name="alert" size={16} />
-            {label}
-          </span>
-        ))}
+        <CopyButton text={row.transaction_id} label="Copy transaction ID" />{" "}
+        <PaymentFlags payment={row} />
       </>
     ),
   },
-  { key: "name", label: "Name" },
   {
     key: "created_at",
     label: "Submitted",
@@ -61,7 +65,7 @@ function WaitingTime({ since }) {
 
 function ApproveDialog({ payment, onReview, onClose }) {
   const [checked, setChecked] = useState(false);
-  const flagged = FLAGS.some(([flag]) => payment[flag]);
+  const flagged = paymentFlags(payment).length > 0;
   const copy = flagged ? messages.dialogs.approve_flagged : messages.dialogs.approve_payment;
   return (
     <ConfirmDialog
@@ -70,6 +74,7 @@ function ApproveDialog({ payment, onReview, onClose }) {
       onConfirm={() => onReview("approve")}
       onClose={onClose}
     >
+      <PaymentSummary payment={payment} />
       {flagged ? (
         <label className="check-field">
           <input
@@ -84,7 +89,7 @@ function ApproveDialog({ payment, onReview, onClose }) {
   );
 }
 
-function RejectDialog({ onReview, onClose }) {
+function RejectDialog({ payment, onReview, onClose }) {
   const [reason, setReason] = useState("");
   const copy = messages.dialogs.reject_payment;
   return (
@@ -95,6 +100,7 @@ function RejectDialog({ onReview, onClose }) {
       onConfirm={() => onReview("reject", { reason })}
       onClose={onClose}
     >
+      <PaymentSummary payment={payment} />
       <Field
         label={copy.field}
         maxLength={300}
@@ -161,16 +167,17 @@ function Payments({ payments, reload }) {
 
   return (
     <div className="stack">
-      <div className="stat-grid">
-        <StatCard label="Pending" value={counts.pending} />
-        <StatCard label="Approved today" value={counts.approved} />
-        <StatCard label="Rejected today" value={counts.rejected} />
-      </div>
+      <PaymentsBanner count={counts.pending} oldest={paymentRows(payments, "pending", "")[0]} />
+      <Reveal className="stat-grid count-tiles">
+        <StatCard icon="clock" label="Pending" value={counts.pending} />
+        <StatCard icon="check" label="Approved today" value={counts.approved} />
+        <StatCard icon="close" label="Rejected today" value={counts.rejected} />
+      </Reveal>
       <div>
         <Tabs label="Payment requests" tabs={tabs} current={status} onChange={setStatus}>
           <div className="filter-row">
             <Field
-              label="Search"
+              label="Search by name, email or transaction ID"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -184,6 +191,7 @@ function Payments({ payments, reload }) {
             <DataTable
               key={status}
               caption="Payment requests"
+              stacked
               columns={status === "pending" ? pendingColumns : REVIEWED_COLUMNS}
               rows={rows}
               rowKey={({ id }) => id}
@@ -194,14 +202,14 @@ function Payments({ payments, reload }) {
       </div>
       <section className="card">
         <h2>Before approving</h2>
-        <ul className="plain-list">
+        <ol className="numbered-steps">
           <li>
             Confirm the amount received matches{" "}
             {formatAmount(plansConfig.plans.premium.price_pkr, "Rs.")}.
           </li>
           <li>Check that the transaction ID has not been used before.</li>
           <li>Approval upgrades the account and sends an email.</li>
-        </ul>
+        </ol>
       </section>
       {review ? (
         <ReviewDialog
@@ -217,7 +225,13 @@ function Payments({ payments, reload }) {
 export function AdminPaymentsPage() {
   const source = useOutletContext();
   return (
-    <LoadedPage title="Payment requests" source={source} table>
+    <LoadedPage
+      title="Payment requests"
+      icon="package"
+      text="Verify payments within 24 hours."
+      source={source}
+      table
+    >
       {(payments) => <Payments payments={payments} reload={source.reload} />}
     </LoadedPage>
   );

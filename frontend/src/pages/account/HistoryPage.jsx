@@ -82,7 +82,7 @@ function ReportList({ reports }) {
   const count = (task) => reports.filter((report) => report.task === task).length;
   return (
     <div className="stack">
-      <Reveal className="stat-grid report-counts">
+      <Reveal className="stat-grid count-tiles">
         <StatCard label="Saved reports" value={reports.length} />
         <StatCard label={TASK_NAMES.regression} value={count("regression")} />
         <StatCard label={TASK_NAMES.classification} value={count("classification")} />

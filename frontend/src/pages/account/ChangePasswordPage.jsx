@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/Button.jsx";
+import { DrawnIcon } from "../../components/ui/DrawnIcon.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { PasswordField } from "../../components/ui/Field.jsx";
 import { plansConfig, site } from "../../content/site.js";
@@ -59,7 +60,7 @@ export function ChangePasswordPage() {
   );
 
   return (
-    <FormCard title={TITLE}>
+    <FormCard title={TITLE} icon={<DrawnIcon name="lock" />} secure={isAdmin}>
       <form onSubmit={handleSubmit}>
         <ErrorBanner error={error} />
         {field("current", "Current password", "current-password")}
