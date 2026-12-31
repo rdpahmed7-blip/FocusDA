@@ -98,6 +98,8 @@ class AuthRepository(Protocol):
 
     def update_profile(self, user_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
 
+    def is_email_confirmed(self, user_id: UUID) -> bool: ...
+
     def verify_password(self, email: str, password: str) -> bool: ...
 
     def set_password(self, user_id: UUID, new_password: str) -> None: ...
@@ -131,6 +133,7 @@ class SupabaseAuthRepository:
         }
         self._timeout = timeout_seconds
         self._client = client
+        self._confirmed_users: set[UUID] = set()
 
     def _request(
         self,
@@ -183,6 +186,17 @@ class SupabaseAuthRepository:
         if not rows:
             raise AppError(404, "USER_NOT_FOUND", "Account not found.", "Sign in again and retry.")
         return rows[0]
+
+    def is_email_confirmed(self, user_id: UUID) -> bool:
+        """Ask the login service: users can edit the flag inside their own token."""
+        # A confirmed address stays confirmed, so one question per user is enough.
+        if user_id not in self._confirmed_users:
+            response = self._request("GET", f"/auth/v1/admin/users/{user_id}", self._admin_headers)
+            response.raise_for_status()
+            if not response.json().get("email_confirmed_at"):
+                return False
+            self._confirmed_users.add(user_id)
+        return True
 
     def verify_password(self, email: str, password: str) -> bool:
         headers = {
@@ -250,13 +264,6 @@ def _extract_bearer_token(request: Request) -> str:
     return parts[1].strip()
 
 
-def _is_email_verified(claims: dict[str, Any]) -> bool:
-    if claims.get("email_verified") is True:
-        return True
-    metadata = claims.get("user_metadata")
-    return isinstance(metadata, dict) and metadata.get("email_verified") is True
-
-
 def get_current_user(request: Request) -> AuthenticatedUser:
     token = _extract_bearer_token(request)
     verifier: TokenVerifier = request.app.state.token_verifier
@@ -286,7 +293,7 @@ def get_current_user(request: Request) -> AuthenticatedUser:
     return AuthenticatedUser(
         id=user_id,
         email=str(claims.get("email") or ""),
-        email_verified=_is_email_verified(claims),
+        email_verified=auth_repo.is_email_confirmed(user_id),
         aal=claims.get("aal"),
         claims=claims,
         profile=profile,

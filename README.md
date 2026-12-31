@@ -141,7 +141,7 @@ Before launch:
 
 ## Rate Limiting & Security Notes
 
-- In-process sliding-window rate limiting (`backend/app/core/rate_limit.py`, rules in `shared/config/plans.json`) protects `POST /me/password-changed`, `POST /payments`, `POST /analyses`, `POST /analyses/{id}/train`, `POST /analyses/{id}/lookup-tables`, `POST /contact`, and prediction endpoints (`429 RATE_LIMITED` with `Retry-After`). Because the limiter is in-process, it matches the single-worker Render free-tier deployment (`--workers 1`).
+- In-process sliding-window rate limiting (`backend/app/core/rate_limit.py`, rules in `shared/config/plans.json`) protects `POST /me/password-changed`, `POST /payments`, `POST /analyses`, `POST /analyses/{id}/train`, `POST /analyses/{id}/lookup-tables`, `POST /contact` (per sender, per visitor, per hour and per day), charts, formula checks, and prediction endpoints (`429 RATE_LIMITED` with `Retry-After`). Because the limiter is in-process, it matches the single-worker Render free-tier deployment (`--workers 1`).
 - Supabase Auth handles rate limiting on sign-up, login, verification, and password reset endpoints.
 - Original uploads are never persisted; models are serialized as JSON + `.npz` with `allow_pickle=False`; no `eval` or `exec` is used.
 - Security response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`) are enabled on both the API and static site.

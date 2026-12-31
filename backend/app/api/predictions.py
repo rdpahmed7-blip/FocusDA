@@ -7,8 +7,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pandas as pd
-from fastapi import APIRouter, Depends, File, Form, Header, Request, UploadFile
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import Response
+from starlette.datastructures import FormData
 
 from app.api.analyses import (
     charged_step,
@@ -16,6 +17,7 @@ from app.api.analyses import (
     require_idempotency_key,
     require_owned_analysis,
 )
+from app.api.uploads import form_file, form_text, upload_form
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
@@ -141,6 +143,7 @@ def validate_formula(
     body: FormulaValidateRequest,
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
+    enforce_rate_limit(request, "formula_validate", str(user.id))
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
     column_types = column_types_map(analysis)
@@ -176,17 +179,17 @@ def validate_formula(
 
 
 @router.post("/analyses/{analysis_id}/lookup-tables", status_code=201)
-async def upload_lookup_table(
+def upload_lookup_table(
     request: Request,
     analysis_id: UUID,
-    name: str = Form(...),
-    file: UploadFile = File(...),  # noqa: B008
+    form: FormData = Depends(upload_form),  # noqa: B008
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
     key = require_idempotency_key(idempotency_key)
     enforce_rate_limit(request, "lookup_upload", str(user.id))
-    clean_name = name.strip()
+    file = form_file(form)
+    clean_name = form_text(form, "name").strip()
     if not LOOKUP_NAME_RE.match(clean_name):
         raise AppError(
             400,
@@ -208,21 +211,8 @@ async def upload_lookup_table(
             f"A lookup table named '{clean_name}' already exists.",
             "Choose a different name and upload it again.",
         )
-    cost = get_lookup_cost()
-    balance = token_service.get_balance(user.id)
-    if balance.tokens_left < cost:
-        raise AppError(
-            402,
-            "TOKENS_EXHAUSTED",
-            "Not enough tokens left for this action.",
-            "Wait until your tokens refill or upgrade to Premium.",
-            extra={
-                "resets_at": balance.resets_at.isoformat() if balance.resets_at else None,
-            },
-        )
-
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
-    raw_bytes = await file.read(max_bytes + 1)
+    raw_bytes = file.file.read(max_bytes + 1)
     df = load_dataframe(
         filename=file.filename or "",
         content=raw_bytes,
@@ -232,30 +222,30 @@ async def upload_lookup_table(
     )
     table_id = uuid4()
     file_path = f"analyses/{user.id}/{analysis_id}/lookups/{table_id}.csv"
-    storage_service.upload_bytes(file_path, dataframe_to_csv_bytes(df), "text/csv")
-
     expires_at = datetime.fromisoformat(str(analysis["expires_at"]).replace("Z", "+00:00"))
-    try:
-        row = analysis_repo.create_lookup_table(
-            table_id=table_id,
-            analysis_id=analysis_id,
-            name=clean_name,
-            file_path=file_path,
-            columns=[str(c) for c in df.columns],
-            row_count=len(df),
-            expires_at=expires_at,
-        )
-        token_service.consume(
-            user_id=user.id,
-            cost=cost,
-            idempotency_key=key,
-            reason="lookup_table_upload",
-            analysis_id=analysis_id,
-        )
-    except Exception:
-        with contextlib.suppress(Exception):
-            storage_service.delete_object(file_path)
-        raise
+    with charged_step(
+        token_service,
+        user_id=user.id,
+        cost=get_lookup_cost(),
+        idempotency_key=key,
+        reason="lookup_table_upload",
+        analysis_id=analysis_id,
+    ):
+        storage_service.upload_bytes(file_path, dataframe_to_csv_bytes(df), "text/csv")
+        try:
+            row = analysis_repo.create_lookup_table(
+                table_id=table_id,
+                analysis_id=analysis_id,
+                name=clean_name,
+                file_path=file_path,
+                columns=[str(c) for c in df.columns],
+                row_count=len(df),
+                expires_at=expires_at,
+            )
+        except Exception:
+            with contextlib.suppress(Exception):
+                storage_service.delete_object(file_path)
+            raise
     return {
         "id": row["id"],
         "name": clean_name,
@@ -302,15 +292,16 @@ def predict_one(
 
 
 @router.post("/analyses/{analysis_id}/predict/batch")
-async def predict_batch_file(
+def predict_batch_file(
     request: Request,
     analysis_id: UUID,
-    file: UploadFile = File(...),  # noqa: B008
+    form: FormData = Depends(upload_form),  # noqa: B008
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> Response:
     key = require_idempotency_key(idempotency_key)
     enforce_rate_limit(request, "predict_batch", str(user.id))
+    file = form_file(form)
     settings = request.app.state.settings
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     storage_service: StorageService = request.app.state.storage_service
@@ -320,7 +311,7 @@ async def predict_batch_file(
     pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
 
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
-    raw_bytes = await file.read(max_bytes + 1)
+    raw_bytes = file.file.read(max_bytes + 1)
     df = load_dataframe(
         filename=file.filename or "",
         content=raw_bytes,

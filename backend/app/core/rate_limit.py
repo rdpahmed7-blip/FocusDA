@@ -103,3 +103,10 @@ def enforce_rate_limit(request: Request, bucket: str, subject: str) -> None:
             extra={"retry_after_seconds": retry_after},
             headers={"Retry-After": str(retry_after)},
         )
+
+
+def visitor_address(request: Request) -> str:
+    """Return the visitor's network address; it is only counted in memory, never stored."""
+    # Behind the host's proxy, every connection comes from the proxy itself.
+    forwarded = request.headers.get("CF-Connecting-IP")
+    return forwarded or (request.client.host if request.client else "unknown")

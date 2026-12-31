@@ -10,8 +10,31 @@ const readShared = (file) =>
 
 const site = readShared("content/site.json");
 const siteConfig = readShared("config/site.json");
-const siteUrl = (loadEnv("production", frontendDir, "VITE_").VITE_SITE_URL || "").replace(/\/+$/, "");
-const template = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+const env = loadEnv("production", frontendDir, "VITE_");
+const siteUrl = (env.VITE_SITE_URL || "").replace(/\/+$/, "");
+
+// Written here because only the build knows the two addresses that the app may talk to.
+const services = [env.VITE_API_BASE_URL, env.VITE_SUPABASE_URL]
+  .filter(Boolean)
+  .map((url) => new URL(url).origin);
+const securityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  // Charts and React set styles on elements.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self' ${services.join(" ")}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+const template = fs
+  .readFileSync(path.join(distDir, "index.html"), "utf8")
+  .replace(
+    /<meta charset="UTF-8" \/>/,
+    (tag) => `${tag}\n    <meta http-equiv="Content-Security-Policy" content="${securityPolicy}" />`
+  );
 
 const escapeHtml = (text) =>
   text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

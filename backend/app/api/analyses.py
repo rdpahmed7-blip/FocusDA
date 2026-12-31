@@ -7,8 +7,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pandas as pd
-from fastapi import APIRouter, Depends, File, Header, Request, UploadFile
+from fastapi import APIRouter, Depends, Header, Request
+from starlette.datastructures import FormData
 
+from app.api.uploads import form_file, upload_form
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
@@ -42,6 +44,33 @@ def require_idempotency_key(idempotency_key: str | None) -> str:
     return idempotency_key.strip()
 
 
+def spend_once(
+    token_service: TokenService,
+    *,
+    user_id: UUID,
+    cost: int,
+    idempotency_key: str,
+    reason: str,
+    analysis_id: UUID,
+) -> TokenSpendResult:
+    spend = token_service.consume(
+        user_id=user_id,
+        cost=cost,
+        idempotency_key=idempotency_key,
+        reason=reason,
+        analysis_id=analysis_id,
+    )
+    # A repeated key is not charged again, so doing the work again would be free.
+    if spend.duplicate:
+        raise AppError(
+            409,
+            "REQUEST_ALREADY_USED",
+            "This request was already sent.",
+            "Refresh the page to see its result, or start again.",
+        )
+    return spend
+
+
 def charge_or_402(
     token_service: TokenService,
     *,
@@ -62,7 +91,8 @@ def charge_or_402(
                 "resets_at": balance.resets_at.isoformat() if balance.resets_at else None,
             },
         )
-    return token_service.consume(
+    return spend_once(
+        token_service,
         user_id=user_id,
         cost=cost,
         idempotency_key=idempotency_key,
@@ -93,8 +123,7 @@ def charged_step(
     try:
         yield
     except Exception:
-        # A repeated key was never charged, so refunding it would pay back an earlier success.
-        if spend.charged and spend.ledger_id is not None:
+        if spend.ledger_id is not None:
             token_service.refund(
                 user_id=user_id,
                 debit_id=spend.ledger_id,
@@ -159,12 +188,13 @@ def load_analysis_dataframe(
 
 
 @router.post("/analyses", response_model=CreateAnalysisResponse, status_code=201)
-async def create_analysis(
+def create_analysis(
     request: Request,
-    file: UploadFile = File(...),  # noqa: B008
+    form: FormData = Depends(upload_form),  # noqa: B008
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> CreateAnalysisResponse:
+    file = form_file(form)
     key = require_idempotency_key(idempotency_key)
     enforce_rate_limit(request, "upload", str(user.id))
     settings = request.app.state.settings
@@ -196,7 +226,7 @@ async def create_analysis(
         )
 
     max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
-    raw_bytes = await file.read(max_bytes + 1)
+    raw_bytes = file.file.read(max_bytes + 1)
     filename = file.filename or ""
     df = load_dataframe(
         filename=filename,
@@ -236,7 +266,8 @@ async def create_analysis(
         raise
 
     try:
-        token_service.consume(
+        spend_once(
+            token_service,
             user_id=user.id,
             cost=upload_cost,
             idempotency_key=key,
@@ -302,6 +333,7 @@ def build_analysis_chart(
     body: ChartRequest,
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
 ) -> dict[str, Any]:
+    enforce_rate_limit(request, "chart", str(user.id))
     analysis_repo: AnalysisRepository = request.app.state.analysis_repo
     storage_service: StorageService = request.app.state.storage_service
 

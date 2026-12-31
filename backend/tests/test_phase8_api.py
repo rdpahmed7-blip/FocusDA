@@ -27,7 +27,6 @@ class _FakeVerifier:
         return {
             "sub": str(self._user_id),
             "email": "user@example.com",
-            "email_verified": True,
             "aal": self._aal,
             "iat": int(datetime.now(UTC).timestamp()),
         }
@@ -56,6 +55,9 @@ class _FakeAuthRepo:
             "password_changed_at": None,
             "created_at": datetime.now(UTC).isoformat(),
         }
+
+    def is_email_confirmed(self, user_id: UUID) -> bool:
+        return True
 
     def get_profile(self, user_id: UUID) -> dict[str, Any]:
         return self._profile
@@ -114,6 +116,16 @@ class _FakeTokenService:
         reason: str,
         analysis_id: UUID | None = None,
     ) -> TokenSpendResult:
+        for spend in self.consumed:
+            if spend["idempotency_key"] == idempotency_key:
+                return TokenSpendResult(
+                    ok=True,
+                    charged=False,
+                    duplicate=True,
+                    ledger_id=spend["ledger_id"],
+                    tokens_left=self.tokens_left,
+                    resets_at=self.resets_at,
+                )
         self.tokens_left -= cost
         ledger_id = uuid4()
         self.consumed.append(
