@@ -41,8 +41,8 @@ export function PredictionsPage() {
       expired={EXPIRED_MODEL}
       actions={
         analysis?.hasPredicted ? (
-          <ButtonLink to="/workspace/dashboard" className="content-enter">
-            Go to dashboard
+          <ButtonLink to="/workspace" className="content-enter">
+            Go to workspace
           </ButtonLink>
         ) : null
       }
