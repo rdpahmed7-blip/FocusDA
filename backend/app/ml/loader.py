@@ -1,10 +1,11 @@
 import io
+import zipfile
 from pathlib import Path
 
 import pandas as pd
 
 from app.core.errors import AppError
-from app.services.plans import load_messages
+from app.services.plans import get_limits, load_messages
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 
@@ -42,6 +43,40 @@ def _trim_and_validate_headers(df: pd.DataFrame) -> pd.DataFrame:
     return renamed
 
 
+def file_too_large_error(size_bytes: int, limit_mb: int) -> AppError:
+    spec = load_messages()["file_errors"]["FILE_TOO_LARGE"]
+    size_mb = round(size_bytes / (1024 * 1024), 1)
+    return AppError(
+        400,
+        "FILE_TOO_LARGE",
+        spec["message"].format(size_mb=f"{size_mb:g}", limit_mb=limit_mb),
+        spec["fix"],
+    )
+
+
+def _too_many_rows_error(row_count: str, max_rows: int) -> AppError:
+    spec = load_messages()["file_errors"]["TOO_MANY_ROWS"]
+    return AppError(
+        400,
+        "TOO_MANY_ROWS",
+        spec["message"].format(row_count=row_count, limit_rows=f"{max_rows:,}"),
+        spec["fix"].format(limit_rows=f"{max_rows:,}"),
+    )
+
+
+def _read_xlsx(buffer: io.BytesIO, max_rows: int) -> pd.DataFrame:
+    """Read a workbook without letting a small file unpack into endless work."""
+    with zipfile.ZipFile(buffer) as archive:
+        unpacked = sum(entry.file_size for entry in archive.infolist())
+    limit_mb = int(get_limits()["max_unpacked_mb"])
+    if unpacked > limit_mb * 1024 * 1024:
+        raise file_too_large_error(unpacked, limit_mb)
+    df = pd.read_excel(buffer, engine="openpyxl", nrows=max_rows + 1)
+    if len(df) > max_rows:
+        raise _too_many_rows_error(f"more than {max_rows:,}", max_rows)
+    return df
+
+
 def load_dataframe(
     filename: str,
     content: bytes,
@@ -58,14 +93,7 @@ def load_dataframe(
     # Callers stop reading just past the limit, so the reported size comes from the upload.
     size_bytes = max(len(content), file_size or 0)
     if size_bytes > max_upload_mb * 1024 * 1024:
-        size_mb = round(size_bytes / (1024 * 1024), 1)
-        spec = messages["FILE_TOO_LARGE"]
-        raise AppError(
-            400,
-            "FILE_TOO_LARGE",
-            spec["message"].format(size_mb=f"{size_mb:g}", limit_mb=max_upload_mb),
-            spec["fix"],
-        )
+        raise file_too_large_error(size_bytes, max_upload_mb)
 
     if size_bytes == 0:
         spec = messages["NO_USABLE_COLUMNS"]
@@ -80,7 +108,9 @@ def load_dataframe(
                 buffer.seek(0)
                 df = pd.read_csv(buffer, encoding="cp1252", low_memory=False)
         else:
-            df = pd.read_excel(buffer, engine="openpyxl")
+            df = _read_xlsx(buffer, max_rows)
+    except AppError:
+        raise
     except Exception as exc:
         spec = messages["WRONG_FORMAT"]
         raise AppError(400, "CORRUPT_FILE", spec["message"], spec["fix"]) from exc
@@ -89,15 +119,21 @@ def load_dataframe(
         spec = messages["NO_USABLE_COLUMNS"]
         raise AppError(400, "NO_USABLE_COLUMNS", spec["message"], spec["fix"])
 
+    max_columns = int(get_limits()["max_columns"])
+    if len(df.columns) > max_columns:
+        spec = messages["TOO_MANY_COLUMNS"]
+        raise AppError(
+            400,
+            "TOO_MANY_COLUMNS",
+            spec["message"].format(
+                column_count=f"{len(df.columns):,}", limit_columns=f"{max_columns:,}"
+            ),
+            spec["fix"],
+        )
+
     df = _trim_and_validate_headers(df)
 
     if len(df) > max_rows:
-        spec = messages["TOO_MANY_ROWS"]
-        raise AppError(
-            400,
-            "TOO_MANY_ROWS",
-            spec["message"].format(row_count=f"{len(df):,}", limit_rows=f"{max_rows:,}"),
-            spec["fix"].format(limit_rows=f"{max_rows:,}"),
-        )
+        raise _too_many_rows_error(f"{len(df):,}", max_rows)
 
     return df

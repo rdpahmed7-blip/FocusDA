@@ -145,7 +145,9 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | POST `/contact` (public) | name, email, message | ok; the message is emailed to `CONTACT_EMAIL` and not stored |
 | POST `/internal/cleanup` | secret header | counts |
 
-Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header.
+Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header, and a key works once: a repeated key is refused with 409, because it would not be charged. Supabase, not the token, says whether an email is confirmed, since users can edit that flag in their own token.
+
+Request limits: 1 MB, or the largest upload plus 1 MB for files. Files are read only after the login check, and one at a time per user. `shared/config/plans.json` holds the limits. The website build writes a Content-Security-Policy that allows only its own files, the API and Supabase.
 
 ### 3.3 Database tables (Row Level Security on all)
 
@@ -178,7 +180,7 @@ Rules: `.env` is never committed; `.env.example` holds names with empty values; 
 
 ### 4.1 Cleaning
 
-1. Read `.csv` (UTF-8, then cp1252) or `.xlsx`, at most 10 MB and 50,000 rows.
+1. Read `.csv` (UTF-8, then cp1252) or `.xlsx`, at most 10 MB, 50,000 rows and 1,000 columns. A workbook may unpack to 100 MB at most, and reading stops after the row limit.
 2. Trim headers and reject names that become identical.
 3. Type each column: number, category, date or free text (over 50 distinct text values; marked Not used). Recognise amounts such as `Rs. 12,000` as numbers.
 4. Treat infinite values as missing. Remove duplicate rows.
@@ -250,7 +252,7 @@ Tokenizer, Pratt parser, evaluator and function registry written by the team. **
 - **Phase 2:** CONCAT, LEFT, RIGHT, MID, LEN, UPPER, LOWER, TRIM, YEAR, MONTH, DAY, EDATE, DATEDIF. Never TODAY, NOW, RAND, macros or external links.
 - Errors: `#N/A`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NAME?` with character position.
 - Lookups are exact by default. Lookup tables are named with letters, digits and underscore, and expire with the analysis.
-- Limits: 500 characters, 20 nesting levels, 200 calls, 5 seconds, 50,000 rows.
+- Limits: 500 characters, 20 nesting levels, 200 calls, 5 seconds (for all formulas of a what-if request together), 50,000 rows.
 - A formula feeding a model input must return that input’s type. Formulas run first, then the saved pipeline predicts. Formula results never enter training.
 
 ## 5. Tokens, admin, email, security and limits

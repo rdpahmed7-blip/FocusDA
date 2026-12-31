@@ -34,9 +34,13 @@ class _FakeAuthRepo:
     def __init__(self, profile: dict[str, Any] | None, password_ok: bool = True) -> None:
         self.profile = profile
         self.password_ok = password_ok
+        self.email_confirmed = True
         self.updated_password: str | None = None
         self.password_changed_marked = False
         self.audit_entries: list[dict[str, Any]] = []
+
+    def is_email_confirmed(self, user_id: UUID) -> bool:
+        return self.email_confirmed
 
     def get_profile(self, user_id: UUID) -> dict[str, Any] | None:
         return self.profile
@@ -134,11 +138,10 @@ def _build_client(
     return TestClient(app), repo
 
 
-def _claims(user_id: UUID, *, verified: bool = True, aal: str = "aal1") -> dict[str, Any]:
+def _claims(user_id: UUID, *, aal: str = "aal1") -> dict[str, Any]:
     return {
         "sub": str(user_id),
         "email": "user@example.com",
-        "email_verified": verified,
         "aal": aal,
         "iat": int(datetime.now(UTC).timestamp()),
     }
@@ -159,7 +162,10 @@ def test_missing_and_bad_token_rejected() -> None:
 
 def test_unverified_email_blocked() -> None:
     user_id = uuid4()
-    client, _ = _build_client(_claims(user_id, verified=False), _profile_row(user_id))
+    # Users can write this flag themselves, so it must not count.
+    claims = {**_claims(user_id), "user_metadata": {"email_verified": True}}
+    client, repo = _build_client(claims, _profile_row(user_id))
+    repo.email_confirmed = False
     response = client.get("/api/v1/test-verified", headers={"Authorization": "Bearer ok"})
     assert response.status_code == 403
     assert response.json()["code"] == "EMAIL_NOT_VERIFIED"

@@ -1,9 +1,10 @@
+import time
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from app.ml.formulas import evaluate_formula
+from app.ml.formulas import evaluate_formula, load_formula_config
 from app.ml.preprocess import Pipeline
 from app.ml.profiler import parse_amount_series
 from app.services.plans import load_messages
@@ -102,6 +103,8 @@ def predict_what_if(
 ) -> list[dict[str, Any]]:
     """Evaluate scenario formulas first, then run pipeline predictions."""
     resolved_rows: list[dict[str, Any]] = []
+    # One time limit for all formulas together: a request may hold any number of them.
+    deadline = time.monotonic() + float(load_formula_config()["limits"]["timeout_seconds"])
     for scenario in scenarios:
         row = {col: scenario.get(col) for col in input_cols}
         if formulas:
@@ -110,6 +113,7 @@ def predict_what_if(
                     expr,
                     {**scenario, **row},
                     lookup_tables=lookup_tables,
+                    timeout_seconds=deadline - time.monotonic(),
                 )
         resolved_rows.append(row)
 

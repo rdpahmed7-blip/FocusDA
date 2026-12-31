@@ -13,6 +13,7 @@ from app.api.predictions import router as predictions_router
 from app.api.profile import router as profile_router
 from app.config import Settings, get_settings
 from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.errors import register_error_handlers, unexpected_error_response
 from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
@@ -20,6 +21,7 @@ from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepos
 from app.services.email import build_email_provider, build_outbox_service
 from app.services.offer import OfferStatus
 from app.services.payments import SupabasePaymentRepository
+from app.services.plans import get_limits
 from app.services.retention import SupabaseRetentionRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
 from app.services.tokens import SupabaseTokenStore, TokenService
@@ -78,12 +80,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         active_settings, application.state.email_provider
     )
 
+    application.add_middleware(
+        BodyLimitMiddleware,
+        max_mb=int(get_limits()["max_request_mb"]),
+        max_upload_mb=active_settings.MAX_UPLOAD_MB,
+    )
+
     @application.middleware("http")
     async def add_security_headers(request: Request, call_next):
         try:
             response = await call_next(request)
         except Exception as exc:
             response = unexpected_error_response(exc)
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")

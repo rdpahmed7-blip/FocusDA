@@ -28,6 +28,9 @@
     "payment_duration_days": 30,
     "max_upload_mb": 10,
     "max_rows": 50000,
+    "max_columns": 1000,
+    "max_unpacked_mb": 100,
+    "max_request_mb": 1,
     "min_usable_rows": 50,
     "small_dataset_rows": 100,
     "unbalanced_class_ratio": 0.2,
@@ -85,9 +88,25 @@
       "max_requests": 3,
       "window_seconds": 60
     },
+    "contact_visitor": {
+      "max_requests": 5,
+      "window_seconds": 3600
+    },
     "contact_total": {
       "max_requests": 30,
       "window_seconds": 3600
+    },
+    "contact_daily": {
+      "max_requests": 40,
+      "window_seconds": 86400
+    },
+    "chart": {
+      "max_requests": 60,
+      "window_seconds": 60
+    },
+    "formula_validate": {
+      "max_requests": 60,
+      "window_seconds": 60
     }
   }
 }

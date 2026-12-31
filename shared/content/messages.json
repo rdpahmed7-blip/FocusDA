@@ -12,6 +12,10 @@
       "message": "This file has {row_count} rows. The limit is {limit_rows}.",
       "fix": "Keep the most recent {limit_rows} rows."
     },
+    "TOO_MANY_COLUMNS": {
+      "message": "This file has {column_count} columns. The limit is {limit_columns}.",
+      "fix": "Keep only the columns you need, then upload again."
+    },
     "TOO_FEW_ROWS": {
       "message": "Only {row_count} usable rows were found. At least {min_rows} are needed.",
       "fix": "Add more records or remove rows with empty labels."

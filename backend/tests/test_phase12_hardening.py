@@ -23,7 +23,6 @@ class _FakeVerifier:
         return {
             "sub": str(self._user_id),
             "email": "user@example.com",
-            "email_verified": True,
             "aal": "aal1",
             "iat": int(datetime.now(UTC).timestamp()),
         }
@@ -45,6 +44,9 @@ class _FakeAuthRepo:
             "password_changed_at": None,
             "created_at": datetime.now(UTC).isoformat(),
         }
+
+    def is_email_confirmed(self, user_id: UUID) -> bool:
+        return True
 
     def get_profile(self, user_id: UUID) -> dict[str, Any]:
         return self._profile

@@ -79,7 +79,9 @@ def test_one_sender_and_all_senders_together_are_limited():
     assert same == [200, 200, 200, 429]
     others = [
         client.post(
-            "/api/v1/contact", json={**MESSAGE, "email": f"visitor{n}@example.com"}
+            "/api/v1/contact",
+            json={**MESSAGE, "email": f"visitor{n}@example.com"},
+            headers={"CF-Connecting-IP": f"192.0.2.{n}"},
         ).status_code
         for n in range(28)
     ]
