@@ -428,6 +428,7 @@ meter::-moz-meter-bar {
     ),
     var(--color-navy);
   color: var(--color-white);
+  box-shadow: var(--card-shadow);
 }
 
 .welcome-text {
@@ -525,6 +526,7 @@ meter::-moz-meter-bar {
     transform 200ms var(--ease-out),
     border-color 200ms,
     box-shadow 200ms;
+  box-shadow: var(--card-shadow);
 }
 
 .step-card {
@@ -606,7 +608,7 @@ meter::-moz-meter-bar {
   .quick-link:hover {
     transform: translateY(-4px);
     border-color: var(--color-teal);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+    box-shadow: var(--card-shadow-raised);
   }
 
   .quick-link:hover .quick-link-arrow {
@@ -663,6 +665,7 @@ meter::-moz-meter-bar {
   border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
+  box-shadow: var(--card-shadow);
 }
 
 .card {
@@ -1715,6 +1718,7 @@ details.card[open] > summary {
     ),
     var(--color-navy);
   color: var(--color-white);
+  box-shadow: var(--card-shadow);
 }
 
 .admin-banner h2 {

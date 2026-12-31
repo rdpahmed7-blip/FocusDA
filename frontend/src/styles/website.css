@@ -307,6 +307,7 @@
   border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
+  box-shadow: var(--card-shadow);
 }
 
 .form-card-wide {
@@ -723,6 +724,7 @@
   border-radius: var(--radius-card);
   background: var(--color-white);
   color: var(--color-ink);
+  box-shadow: var(--card-shadow);
 }
 
 .visual-head,
@@ -1305,7 +1307,7 @@
   border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--color-navy) 6%, transparent);
+  box-shadow: var(--card-shadow);
 }
 
 .manual-title {
@@ -1366,6 +1368,7 @@
   border: 1px solid var(--color-line);
   border-top: var(--card-edge);
   border-radius: var(--radius-control);
+  box-shadow: var(--card-shadow);
 }
 
 .manual-definitions strong {
@@ -1424,11 +1427,12 @@
   transition:
     border-color 200ms,
     box-shadow 200ms;
+  box-shadow: var(--card-shadow);
 }
 
 .manual-pager-link:hover {
   border-color: var(--color-teal);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+  box-shadow: var(--card-shadow-raised);
 }
 
 .manual-pager-link strong {
