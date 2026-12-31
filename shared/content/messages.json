@@ -28,6 +28,14 @@
       "message": "We found no number or category columns.",
       "fix": "Make sure the sheet has a header row and data below it."
     },
+    "NO_COLUMN_NAMES": {
+      "message": "Your file has no column names. The first row looks like data.",
+      "fix": "Add a first row with names, such as region, product and revenue, then upload again."
+    },
+    "COLUMN_NAME_MISSING": {
+      "message": "Some columns have no name. Look at column: {positions}.",
+      "fix": "Write a name for every column in the first row, then upload again."
+    },
     "MISSING_COLUMNS": {
       "message": "Your file is missing: {columns}.",
       "fix": "Upload a file with the same input columns."

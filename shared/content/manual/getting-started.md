@@ -16,7 +16,7 @@ This manual follows one example: a shop that wants to know what its next sales w
 
 Your file should look like a simple table:
 
-- The first row holds the column names, such as region, product and revenue.
+- The first row holds the column names, such as region, product and revenue. A file without them is refused.
 - Every other row is one record, such as one sale.
 - One column holds the value you want to predict, such as revenue.
 - Long text, such as comments, is not used, so you can leave it out.
