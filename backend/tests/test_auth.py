@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
 
@@ -169,6 +170,32 @@ def test_unverified_email_blocked() -> None:
     response = client.get("/api/v1/test-verified", headers={"Authorization": "Bearer ok"})
     assert response.status_code == 403
     assert response.json()["code"] == "EMAIL_NOT_VERIFIED"
+
+
+def test_sessions_from_before_a_password_change_are_refused() -> None:
+    user_id = uuid4()
+    changed_at = datetime.now(UTC).replace(microsecond=900_000)
+    profile = _profile_row(user_id, password_changed_at=changed_at.isoformat())
+    same_second = int(changed_at.timestamp())
+
+    def status(issued_at: int) -> int:
+        client, _ = _build_client({**_claims(user_id), "iat": issued_at}, profile)
+        return client.get("/api/v1/me", headers={"Authorization": "Bearer ok"}).status_code
+
+    assert status(same_second - 1) == 401
+    assert status(same_second) == 200
+
+
+@pytest.mark.parametrize("field", ["name", "organization", "job_role"])
+def test_profile_fields_have_a_length_limit(field: str) -> None:
+    user_id = uuid4()
+    client, repo = _build_client(_claims(user_id), _profile_row(user_id))
+    headers = {"Authorization": "Bearer ok"}
+    too_long = client.patch("/api/v1/me", json={field: "x" * 101}, headers=headers)
+    assert too_long.status_code == 422
+    allowed = client.patch("/api/v1/me", json={field: "x" * 100}, headers=headers)
+    assert allowed.status_code == 200
+    assert repo.profile[field] == "x" * 100
 
 
 def test_suspended_user_blocked() -> None:

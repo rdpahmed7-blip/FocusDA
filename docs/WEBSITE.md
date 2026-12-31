@@ -801,7 +801,6 @@ Purpose: Create an account with little effort.
 
  Errors              Enter your full name.                                             Under the field, fade in 150
                      Enter a valid email address.                                      ms; no shaking.
-                     This email already has an account. Log in instead.
                      Use at least 8 characters.
 
 
@@ -812,9 +811,9 @@ Purpose: Confirm the email address before use.
 
  Section             Content (use as written)                                          Container and effect
 
- Check your          Check your inbox. We sent a verification link to [email].         C8 centred; envelope icon
- email               [Resend link] [Use a different email]                             draws once. Resend shows a
-                                                                                       60-second countdown.
+ Check your          Check your inbox. If [email] is new here, we sent it a              C8 centred; envelope icon
+ email               verification link. [Resend link] [Use a different email]           draws once. Resend shows a
+                     Already have an account? [Log in]                                 60-second countdown.
 
  Verified            Email verified. Your account is ready. [Log in]                   Check mark draws, 600 ms.
 

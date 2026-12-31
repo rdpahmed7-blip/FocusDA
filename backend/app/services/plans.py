@@ -29,6 +29,7 @@ class PlanLimits:
 class LaunchOffer:
     price_pkr: int
     places: int
+    hold_hours: int
 
 
 @lru_cache(maxsize=1)

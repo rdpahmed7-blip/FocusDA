@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.core.errors import AppError
+from app.services.plans import get_limits
 from app.services.tokens import TokenService
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
@@ -34,7 +35,8 @@ create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key,
   email text,
-  raw_user_meta_data jsonb
+  raw_user_meta_data jsonb,
+  encrypted_password text
 );
 create or replace function auth.uid()
 returns uuid
@@ -231,6 +233,37 @@ def test_signup_creates_profile_without_trusting_metadata(pg_dsn: str) -> None:
     assert profile["name"] == "Aisha Khan"
     assert profile["job_role"] == "Analyst"
     assert (profile["role"], profile["plan"], profile["status"]) == ("user", "free", "active")
+
+
+def test_signup_details_are_shortened(pg_dsn: str) -> None:
+    user_id = uuid4()
+    fields = ("name", "phone", "organization", "job_role")
+    with psycopg.connect(pg_dsn, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
+            (user_id, f"{user_id}@example.com", Jsonb(dict.fromkeys(fields, "x" * 5000))),
+        )
+        cur.execute(f"select {', '.join(fields)} from profiles where id = %s", (user_id,))
+        limit = int(get_limits()["profile_field_max_length"])
+        assert cur.fetchone() == ("x" * limit,) * 4
+
+
+def test_every_password_change_is_noted(pg_dsn: str) -> None:
+    user_id = _create_user(pg_dsn)
+    with psycopg.connect(pg_dsn, autocommit=True) as conn, conn.cursor() as cur:
+
+        def changed_at_after(statement: str) -> datetime | None:
+            cur.execute(statement, (user_id,))
+            cur.execute("select password_changed_at from profiles where id = %s", (user_id,))
+            return cur.fetchone()[0]
+
+        assert changed_at_after("update auth.users set email = 'new' where id = %s") is None
+        first = changed_at_after("update auth.users set encrypted_password = 'a' where id = %s")
+        assert first is not None
+        same = changed_at_after("update auth.users set encrypted_password = 'a' where id = %s")
+        assert same == first
+        second = changed_at_after("update auth.users set encrypted_password = 'b' where id = %s")
+        assert second > first
 
 
 def test_admin_analytics_counts_activity_and_revenue(pg_dsn: str) -> None:

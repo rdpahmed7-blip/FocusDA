@@ -85,6 +85,7 @@ Apply the migrations in order against your Supabase Postgres database:
 5. `supabase/migrations/0005_admin_analytics.sql`
 6. `supabase/migrations/0006_api_table_access.sql`
 7. `supabase/migrations/0007_workspace_and_admin.sql`
+8. `supabase/migrations/0008_account_safety.sql`
 
 A project that already has the first three needs only 0004 to 0007.
 

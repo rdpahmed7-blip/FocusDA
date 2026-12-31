@@ -31,7 +31,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     active_settings = settings if settings is not None else get_settings()
     logging.basicConfig(level=active_settings.LOG_LEVEL)
 
-    application = FastAPI(title="FocusDA API")
+    # Without the schema, FastAPI also leaves out the pages that list every route.
+    schema_url = None if active_settings.APP_ENV == "production" else "/openapi.json"
+    application = FastAPI(title="FocusDA API", openapi_url=schema_url)
     application.state.settings = active_settings
     application.state.token_verifier = JwksTokenVerifier(
         jwks_url=active_settings.SUPABASE_JWKS_URL,

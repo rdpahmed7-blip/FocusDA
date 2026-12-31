@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.core.auth import PHONE_PATTERN
+from app.services.plans import get_limits
 
 
 class ProfileResponse(BaseModel):
@@ -51,6 +52,9 @@ class UpdateProfileRequest(BaseModel):
         stripped = value.strip()
         if not stripped:
             raise ValueError("Value must not be empty.")
+        limit = int(get_limits()["profile_field_max_length"])
+        if len(stripped) > limit:
+            raise ValueError(f"Use at most {limit} characters.")
         return stripped
 
     @field_validator("phone")

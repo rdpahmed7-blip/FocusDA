@@ -67,6 +67,15 @@ class TokenVerifier(Protocol):
     def verify(self, token: str) -> dict[str, Any]: ...
 
 
+def _invalid_session_error() -> AppError:
+    return AppError(
+        401,
+        "INVALID_TOKEN",
+        "Your session is invalid or expired.",
+        "Log in again to continue.",
+    )
+
+
 class JwksTokenVerifier:
     def __init__(self, jwks_url: str, issuer: str, audience: str = "authenticated") -> None:
         self._jwk_client = PyJWKClient(jwks_url)
@@ -85,12 +94,7 @@ class JwksTokenVerifier:
                 options={"require": ["exp", "sub", "iss"]},
             )
         except PyJWTError as exc:
-            raise AppError(
-                401,
-                "INVALID_TOKEN",
-                "Your session is invalid or expired.",
-                "Log in again to continue.",
-            ) from exc
+            raise _invalid_session_error() from exc
 
 
 class AuthRepository(Protocol):
@@ -255,12 +259,7 @@ def _extract_bearer_token(request: Request) -> str:
     header = request.headers.get("Authorization", "")
     parts = header.split(" ", 1)
     if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
-        raise AppError(
-            401,
-            "INVALID_TOKEN",
-            "Your session is invalid or expired.",
-            "Log in again to continue.",
-        )
+        raise _invalid_session_error()
     return parts[1].strip()
 
 
@@ -273,12 +272,7 @@ def get_current_user(request: Request) -> AuthenticatedUser:
     try:
         user_id = UUID(str(claims["sub"]))
     except (KeyError, ValueError) as exc:
-        raise AppError(
-            401,
-            "INVALID_TOKEN",
-            "Your session is invalid or expired.",
-            "Log in again to continue.",
-        ) from exc
+        raise _invalid_session_error() from exc
 
     row = auth_repo.get_profile(user_id)
     if row is None:
@@ -290,6 +284,10 @@ def get_current_user(request: Request) -> AuthenticatedUser:
         )
 
     profile = ProfileRecord.from_row(row)
+    changed_at = profile.password_changed_at
+    # Tokens carry whole seconds, so the log in right after a change must not look older than it.
+    if changed_at is not None and claims.get("iat", 0) < int(changed_at.timestamp()):
+        raise _invalid_session_error()
     return AuthenticatedUser(
         id=user_id,
         email=str(claims.get("email") or ""),
