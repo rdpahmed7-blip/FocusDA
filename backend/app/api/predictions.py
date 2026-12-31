@@ -1,7 +1,8 @@
 import contextlib
 import io
+import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -85,6 +86,14 @@ def _load_trained_pipeline(
     inputs = [str(c) for c in (analysis.get("inputs") or [])]
     ranges = analysis.get("ranges")
     return pipeline, inputs, ranges
+
+
+def _request_content(
+    analysis: dict[str, Any], sent: bytes, lookup_ids: Iterable[str] = ()
+) -> bytes:
+    """Describe everything that decides the answer, so that only an exact repeat is free."""
+    model = [analysis.get(key) for key in ("label", "inputs", "ranges", "model_name", "metrics")]
+    return json.dumps([model, sorted(lookup_ids)], default=str).encode() + sent
 
 
 @router.get("/functions")
@@ -278,6 +287,7 @@ def predict_one(
             idempotency_key=key,
             reason="predict_single",
             analysis_id=analysis_id,
+            content=_request_content(analysis, body.model_dump_json().encode()),
         ),
         explain_bad_inputs(),
     ):
@@ -336,6 +346,7 @@ def predict_batch_file(
             idempotency_key=key,
             reason="predict_batch",
             analysis_id=analysis_id,
+            content=_request_content(analysis, raw_bytes),
         ),
         explain_bad_inputs(),
     ):
@@ -379,6 +390,7 @@ def predict_what_if_scenarios(
 
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
     pipeline, inputs, ranges = _load_trained_pipeline(analysis, storage_service)
+    lookup_rows = analysis_repo.list_lookup_tables(analysis_id)
 
     with (
         charged_step(
@@ -388,6 +400,9 @@ def predict_what_if_scenarios(
             idempotency_key=key,
             reason="predict_what_if",
             analysis_id=analysis_id,
+            content=_request_content(
+                analysis, body.model_dump_json().encode(), [str(row["id"]) for row in lookup_rows]
+            ),
         ),
         explain_bad_inputs(),
     ):
@@ -395,7 +410,7 @@ def predict_what_if_scenarios(
             str(row["name"]): pd.read_csv(
                 io.BytesIO(storage_service.download_bytes(str(row["file_path"])))
             )
-            for row in analysis_repo.list_lookup_tables(analysis_id)
+            for row in lookup_rows
         }
         results = predict_what_if(
             pipeline,

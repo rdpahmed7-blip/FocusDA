@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import threading
 from collections.abc import Iterator
@@ -52,7 +53,12 @@ def spend_once(
     idempotency_key: str,
     reason: str,
     analysis_id: UUID,
+    content: bytes | None = None,
 ) -> TokenSpendResult:
+    """Charge a request; `content` lets an exact repeat through, whose answer may be lost."""
+    if content is not None:
+        # Other content makes another key, so a used key cannot buy a different answer.
+        idempotency_key = f"{idempotency_key}:{hashlib.sha256(content).hexdigest()}"
     spend = token_service.consume(
         user_id=user_id,
         cost=cost,
@@ -61,7 +67,7 @@ def spend_once(
         analysis_id=analysis_id,
     )
     # A repeated key is not charged again, so doing the work again would be free.
-    if spend.duplicate:
+    if spend.duplicate and content is None:
         raise AppError(
             409,
             "REQUEST_ALREADY_USED",
@@ -79,6 +85,7 @@ def charge_or_402(
     idempotency_key: str,
     reason: str,
     analysis_id: UUID,
+    content: bytes | None,
 ) -> TokenSpendResult:
     balance = token_service.get_balance(user_id)
     if balance.tokens_left < cost:
@@ -98,6 +105,7 @@ def charge_or_402(
         idempotency_key=idempotency_key,
         reason=reason,
         analysis_id=analysis_id,
+        content=content,
     )
 
 
@@ -110,6 +118,7 @@ def charged_step(
     idempotency_key: str,
     reason: str,
     analysis_id: UUID,
+    content: bytes | None = None,
 ) -> Iterator[None]:
     """Charge tokens for a step and give them back if the step fails."""
     spend = charge_or_402(
@@ -119,11 +128,13 @@ def charged_step(
         idempotency_key=idempotency_key,
         reason=reason,
         analysis_id=analysis_id,
+        content=content,
     )
     try:
         yield
     except Exception:
-        if spend.ledger_id is not None:
+        # A repeat was not charged, so refunding it would pay back the first request.
+        if spend.charged and spend.ledger_id is not None:
             token_service.refund(
                 user_id=user_id,
                 debit_id=spend.ledger_id,

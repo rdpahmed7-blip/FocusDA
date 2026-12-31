@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ButtonLink } from "../../components/ui/Button.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
 import { BatchTab } from "../../components/workspace/BatchTab.jsx";
 import { SingleTab } from "../../components/workspace/SingleTab.jsx";
@@ -17,19 +18,35 @@ const TABS = [
 const EXPIRED_MODEL = { text: messages.ui.model_expired, button: "Start a new analysis" };
 
 function PredictionsStep() {
-  const { analysis } = useActiveAnalysis();
+  const { analysis, updateAnalysis } = useActiveAnalysis();
   const [current, setCurrent] = useState(TABS[0].id);
   const { Panel } = TABS.find(({ id }) => id === current);
   return (
     <Tabs label="Ways to predict" tabs={TABS} current={current} onChange={setCurrent}>
-      <Panel analysis={analysis} unit={columnUnit(analysis.columns, analysis.label)} />
+      <Panel
+        analysis={analysis}
+        unit={columnUnit(analysis.columns, analysis.label)}
+        onPredicted={() => updateAnalysis(analysis.id, { hasPredicted: true })}
+      />
     </Tabs>
   );
 }
 
 export function PredictionsPage() {
+  const { analysis } = useActiveAnalysis();
   return (
-    <StepTemplate title="Predictions" needs="isTrained" expired={EXPIRED_MODEL}>
+    <StepTemplate
+      title="Predictions"
+      needs="isTrained"
+      expired={EXPIRED_MODEL}
+      actions={
+        analysis?.hasPredicted ? (
+          <ButtonLink to="/workspace/dashboard" className="content-enter">
+            Go to dashboard
+          </ButtonLink>
+        ) : null
+      }
+    >
       <PredictionsStep />
     </StepTemplate>
   );

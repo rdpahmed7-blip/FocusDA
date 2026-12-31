@@ -119,15 +119,77 @@ def test_a_used_key_buys_no_second_step() -> None:
         ),
         client.post("/api/v1/analyses", headers=KEYED, files={"file": ("b.csv", CSV)}),
     ]
-    assert [response.json()["code"] for response in tries] == ["REQUEST_ALREADY_USED"] * 6
-    assert deps["token_service"].tokens_left == left
+    # Training and uploads refuse the key; other predictions are charged like new ones.
+    refused = "REQUEST_ALREADY_USED"
+    assert [response.json().get("code") for response in (tries[0], *tries[4:])] == [refused] * 3
+    assert [response.status_code for response in tries[1:4]] == [200] * 3
+    assert deps["token_service"].tokens_left < left - 2
     # Nothing of the refused uploads stays behind.
     assert deps["analysis_repo"].lookups == []
     assert len(deps["analysis_repo"].analyses) == 1
 
-    fresh = {**AUTH, "Idempotency-Key": "new-key"}
-    again = client.post(f"{analysis}/predict", headers=fresh, json={"values": values})
-    assert again.status_code == 200
+
+def test_only_an_exact_repeat_of_a_prediction_is_free() -> None:
+    client, uid, deps = _build_client(tokens_left=40)
+    aid = _seed_analysis(deps, uid)
+    analysis = f"/api/v1/analyses/{aid}"
+    tokens = deps["token_service"]
+
+    def train(key: str, inputs: list[str]) -> None:
+        headers = {**AUTH, "Idempotency-Key": key}
+        body = {"label": "revenue", "inputs": inputs}
+        assert client.post(f"{analysis}/train", headers=headers, json=body).status_code == 200
+
+    def cost(path: str, **sent: Any) -> tuple[int, bytes]:
+        before = tokens.tokens_left
+        response = client.post(f"{analysis}/{path}", headers=KEYED, **sent)
+        assert response.status_code == 200
+        return before - tokens.tokens_left, response.content
+
+    train("t1", ["spend", "region"])
+    values = {"spend": 10, "region": "North"}
+    more = {**values, "spend": 12}
+    what_if = {"scenarios": [values, more]}
+    requests = [
+        ("predict", {"json": {"values": values}}, {"json": {"values": more}}),
+        ("predict/what-if", {"json": what_if}, {"json": {"scenarios": [more, more]}}),
+        (
+            "predict/batch",
+            {"files": {"file": ("b.csv", CSV)}},
+            {"files": {"file": ("b.csv", CSV + b"North,5\n")}},
+        ),
+    ]
+    for path, sent, other in requests:
+        price, answer = cost(path, **sent)
+        assert price > 0
+        assert cost(path, **sent) == (0, answer)
+        assert cost(path, **other)[0] == price
+
+    # A new lookup table or model can change the answer, so it is paid for again.
+    deps["analysis_repo"].lookups.append(
+        {"id": "l1", "analysis_id": str(aid), "name": "prices", "file_path": "prices.csv"}
+    )
+    deps["storage"].upload_bytes("prices.csv", b"a,b\n1,2\n", "text/csv")
+    assert cost("predict/what-if", json=what_if)[0] > 0
+    train("t2", ["spend"])
+    assert cost("predict", json={"values": values})[0] > 0
+
+
+def test_a_failed_repeat_pays_nothing_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, uid, deps = _build_client(tokens_left=40)
+    analysis = f"/api/v1/analyses/{_seed_analysis(deps, uid)}"
+    training = {"label": "revenue", "inputs": ["spend"]}
+    client.post(f"{analysis}/train", headers=KEYED, json=training)
+    sent = {"headers": KEYED, "json": {"values": {"spend": 10}}}
+    assert client.post(f"{analysis}/predict", **sent).status_code == 200
+    left = deps["token_service"].tokens_left
+
+    def fail(*_args: Any, **_kwargs: Any) -> None:
+        raise ValueError("broken")
+
+    monkeypatch.setattr("app.api.predictions.predict_single", fail)
+    assert client.post(f"{analysis}/predict", **sent).status_code == 400
+    assert deps["token_service"].tokens_left == left
 
 
 def test_a_file_is_read_only_after_the_login_check(monkeypatch: pytest.MonkeyPatch) -> None:

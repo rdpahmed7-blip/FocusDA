@@ -4,8 +4,11 @@ import { useAuth } from "../state/auth.jsx";
 import { useAction } from "./useAction.js";
 import { useApi } from "./useApi.js";
 
-/** Send one charged request of an analysis, keep its result and refresh the tokens left. */
-export function usePrediction(analysisId, path) {
+/**
+ * Send one charged request of an analysis, keep its result and refresh the tokens left.
+ * `onDone` is told about every answer.
+ */
+export function usePrediction(analysisId, path, onDone) {
   const request = useApi();
   const { session, refreshMe } = useAuth();
   const { running, paused, error, run } = useAction();
@@ -23,6 +26,7 @@ export function usePrediction(analysisId, path) {
         ...options,
       });
       setResult(answer);
+      onDone?.();
       await refreshMe(session).catch(() => null);
     });
 
