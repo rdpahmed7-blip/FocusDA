@@ -10,6 +10,12 @@
   min-height: var(--layout-touch-target-min);
 }
 
+.logo-plate {
+  padding: 6px var(--space-3) 6px 6px;
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+}
+
 /* Buttons (M7) */
 .btn {
   display: inline-flex;

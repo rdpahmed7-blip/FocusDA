@@ -18,6 +18,7 @@ from app.core.rate_limit import RateLimiter
 from app.schemas.health import HealthResponse
 from app.services.admin import SupabaseAdminRepository, SupabaseSavedReportRepository
 from app.services.email import build_email_provider, build_outbox_service
+from app.services.offer import OfferStatus
 from app.services.payments import SupabasePaymentRepository
 from app.services.retention import SupabaseRetentionRepository
 from app.services.storage import SupabaseAnalysisRepository, SupabaseStorageService
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         supabase_url=active_settings.SUPABASE_URL,
         secret_key=active_settings.SUPABASE_SECRET_KEY,
     )
+    application.state.offer_status = OfferStatus()
     application.state.admin_repo = SupabaseAdminRepository(
         supabase_url=active_settings.SUPABASE_URL,
         secret_key=active_settings.SUPABASE_SECRET_KEY,

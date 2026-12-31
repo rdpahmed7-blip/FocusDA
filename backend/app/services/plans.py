@@ -25,6 +25,12 @@ class PlanLimits:
     train_time_budget_seconds: int
 
 
+@dataclass(frozen=True)
+class LaunchOffer:
+    price_pkr: int
+    places: int
+
+
 @lru_cache(maxsize=1)
 def _load_plans_config() -> dict[str, Any]:
     with PLANS_CONFIG_PATH.open("r", encoding="utf-8") as handle:
@@ -45,6 +51,10 @@ def load_messages() -> dict[str, Any]:
 
 def get_limits() -> dict[str, Any]:
     return _load_plans_config()["limits"]
+
+
+def get_launch_offer() -> LaunchOffer:
+    return LaunchOffer(**_load_plans_config()["plans"]["premium"]["launch_offer"])
 
 
 def effective_plan(

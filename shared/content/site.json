@@ -71,7 +71,15 @@
     "what": {
       "title": "What is FocusDA",
       "lead": "A virtual data analyst in your browser.",
-      "text": "FocusDA turns a labeled spreadsheet into a descriptive dashboard and a trained prediction model. It cleans the data and chooses the model; you choose the questions."
+      "text": "FocusDA turns a labeled spreadsheet into a descriptive dashboard and a trained prediction model. It cleans the data and chooses the model; you choose the questions.",
+      "features": [
+        { "icon": "clean", "label": "Clean data" },
+        { "icon": "chart", "label": "Clear charts" },
+        { "icon": "trend", "label": "Predictions" },
+        { "icon": "compare", "label": "What-if scenarios" },
+        { "icon": "shield", "label": "Quality metrics" },
+        { "icon": "code", "label": "No code" }
+      ]
     },
     "why": {
       "title": "Why teams choose clarity over guesswork",
@@ -119,7 +127,8 @@
         { "name": "Free", "items": ["1 analysis per 24 hours"] },
         {
           "name": "Premium",
-          "price": "Rs. 2,999 per month",
+          "price": "Rs. 2,999",
+          "period": "per month",
           "items": ["3 analyses per 24 hours", "Saved text reports"],
           "premium": true
         }
@@ -164,7 +173,6 @@
         { "icon": "book", "label": "Plain language" }
       ]
     },
-    "motion": { "pause": "Pause motion", "play": "Play motion" },
     "vision": "Upload a spreadsheet. Pick what matters. Get answers.",
     "principles": [
       { "icon": "target", "title": "Simple", "text": "One clear action at a time." },
@@ -331,6 +339,10 @@
         "premium": true
       }
     ],
+    "offer": {
+      "period": "for your first {days} days",
+      "note": "For the first {places} paying users. Then {price} per month."
+    },
     "comparison": {
       "title": "Compare plans",
       "rows": [
@@ -557,7 +569,7 @@
       {
         "id": "plans",
         "title": "Plans",
-        "text": "Limits are shown on Pricing. Premium is Rs. 2,999 per month, activated after payment is verified."
+        "text": "Limits are shown on Pricing. Premium is Rs. 2,999 per month, activated after payment is verified. The first 200 paying users pay Rs. 999 for their first 30 days."
       },
       {
         "id": "suspension",
@@ -682,6 +694,7 @@
   "states": {
     "loading": "Loading FocusDA…",
     "error": "Something went wrong. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "motion": { "pause": "Pause motion", "play": "Play motion" }
   }
 }

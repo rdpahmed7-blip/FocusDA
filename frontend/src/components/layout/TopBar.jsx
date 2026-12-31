@@ -46,7 +46,7 @@ export function TopBar({ home, title, links, sections, profileLink, children }) 
   return (
     <header className={`top-bar ${title ? "top-bar-admin" : ""}`}>
       <Link className="logo-link" to={home}>
-        <Logo light />
+        <Logo plate />
       </Link>
       {title ? (
         <p className="top-bar-title">{title}</p>

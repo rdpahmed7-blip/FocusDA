@@ -11,12 +11,9 @@ from app.schemas.admin import AdminCreateRequest
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
 from app.services.admin import ANALYTICS_RANGE_DAYS, AdminRepository
 from app.services.notifications import send_admin_welcome, send_payment_email
-from app.services.payments import (
-    PaymentRepository,
-    already_reviewed_error,
-    list_flagged_requests,
-)
-from app.services.plans import effective_plan, get_plan_limits
+from app.services.payment_review import list_flagged_requests
+from app.services.payments import PaymentRepository, already_reviewed_error
+from app.services.plans import effective_plan
 from app.services.tokens import TokenService
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -29,7 +26,6 @@ def list_payments(
 ) -> list[dict[str, Any]]:
     return list_flagged_requests(
         request.app.state.payment_repo,
-        get_plan_limits("premium").price_pkr,
         request.app.state.admin_repo.list_user_emails(),
     )
 

@@ -1,9 +1,10 @@
 import { Icon } from "../../components/ui/Icon.jsx";
+import { PlanPrice } from "../../components/ui/PlanPrice.jsx";
 
 const ANSWER_ICONS = { Yes: "check", No: "minus" };
 
 /** Plan limits side by side; the Premium column stands out. `rows` hold one value per plan. */
-export function ComparisonTable({ title, plans, rows }) {
+export function ComparisonTable({ title, plans, rows, offered }) {
   const columnClass = (index) => (plans[index].premium ? "comparison-premium" : undefined);
   return (
     <div className="comparison">
@@ -12,11 +13,11 @@ export function ComparisonTable({ title, plans, rows }) {
         <thead>
           <tr>
             <td />
-            {plans.map(({ name, price, period }, index) => (
+            {plans.map(({ name, price, period, premium }, index) => (
               <th key={name} scope="col" className={columnClass(index)}>
                 {name}
-                <span>
-                  {price} {period}
+                <span className="comparison-price">
+                  <PlanPrice price={price} period={period} offered={offered && premium} />
                 </span>
               </th>
             ))}

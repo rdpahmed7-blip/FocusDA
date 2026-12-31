@@ -11,7 +11,7 @@ TEMPLATE = "contact_message"
 
 
 def send_contact_message(
-    provider: EmailProvider, recipient: str | None, message: ContactRequest
+    provider: EmailProvider, recipient: str | None, message: ContactRequest, site_url: str
 ) -> None:
     """Email a visitor's message to the team; replies go to the visitor.
 
@@ -21,7 +21,7 @@ def send_contact_message(
     if not recipient:
         logger.error("Contact message refused: CONTACT_EMAIL is not set")
         raise _not_sent()
-    html, text = render_email_template(TEMPLATE, message.model_dump())
+    html, text = render_email_template(TEMPLATE, {**message.model_dump(), "site_url": site_url})
     try:
         provider.send(
             to=recipient,
