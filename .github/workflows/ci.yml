@@ -43,7 +43,9 @@ jobs:
       - name: Run tests
         run: pytest
       - name: Check packages for known security problems
-        run: pipx run pip-audit==2.10.1 -r requirements.txt
+        # With another Python version, pip would build the pinned packages from source.
+        run: pipx run --python "$(which python)" pip-audit==2.10.1 -r requirements.txt
+        timeout-minutes: 5
 
   frontend:
     runs-on: ubuntu-latest
