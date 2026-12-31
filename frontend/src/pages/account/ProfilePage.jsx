@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/Button.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { ErrorBanner } from "../../components/ui/ErrorBanner.jsx";
 import { Field } from "../../components/ui/Field.jsx";
-import { messages, site } from "../../content/site.js";
+import { messages, plansConfig, site } from "../../content/site.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useApi } from "../../hooks/useApi.js";
 import { useAuth } from "../../state/auth.jsx";
@@ -13,11 +13,13 @@ import { useToast } from "../../state/toasts.jsx";
 import { AppPage } from "../../templates/page/AppPage.jsx";
 import { accountFieldError } from "../../utils/validation.js";
 
+const maxLength = plansConfig.limits.profile_field_max_length;
+
 const FIELDS = [
-  { name: "name", autoComplete: "name" },
+  { name: "name", autoComplete: "name", maxLength },
   { name: "phone", type: "tel", autoComplete: "tel" },
-  { name: "organization", autoComplete: "organization" },
-  { name: "job_role", autoComplete: "organization-title" },
+  { name: "organization", autoComplete: "organization", maxLength },
+  { name: "job_role", autoComplete: "organization-title", maxLength },
 ];
 
 function PasswordCard({ email, onSent }) {

@@ -607,17 +607,15 @@
       "phone": "Enter your phone number.",
       "organization": "Enter your organization.",
       "job_role": "Enter your job role.",
-      "password": "Use at least 8 characters.",
-      "email_taken": "This email already has an account."
-    },
-    "email_taken_link": "Log in instead."
+      "password": "Use at least 8 characters."
+    }
   },
   "verify": {
     "path": "/verify-email",
     "meta": { "title": "Verify your email", "description": "Confirm your email address." },
     "sent": {
       "title": "Check your inbox.",
-      "text": "We sent a verification link to {email}.",
+      "text": "If {email} is new here, we sent it a verification link.",
       "resend": "Resend link",
       "resend_wait": "Resend link in {seconds} s",
       "change": "Use a different email"

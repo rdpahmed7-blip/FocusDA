@@ -1,6 +1,7 @@
 import threading
 import time
 from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -19,23 +20,51 @@ def _first_payments(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]
     return first
 
 
+def _holds_place(claim: dict[str, Any], at: datetime) -> bool:
+    """Tell whether a claim kept a place from others at that time.
+
+    An unapproved claim keeps it for a limited time only, so that made-up payments cannot use up
+    the offer.
+    """
+    if claim["status"] == "approved":
+        # A payment approved by hand in the database has no review time.
+        approved_at = claim.get("reviewed_at") or claim["created_at"]
+        if datetime.fromisoformat(approved_at) <= at:
+            return True
+    hold = timedelta(hours=get_launch_offer().hold_hours)
+    return datetime.fromisoformat(claim["created_at"]) > at - hold
+
+
+def _discounted_payments(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the payments made while a place was free, oldest first.
+
+    Each one is judged by the time it was sent, so a user keeps the price that was shown.
+    """
+    offer = get_launch_offer()
+    full_price = get_plan_limits("premium").price_pkr
+    discounted: list[dict[str, Any]] = []
+    for row in _first_payments(rows).values():
+        # A lower amount still claims a place, so a typing mistake is checked against the offer.
+        if float(row["amount"]) >= full_price:
+            continue
+        sent_at = datetime.fromisoformat(row["created_at"])
+        if sum(_holds_place(claim, sent_at) for claim in discounted) < offer.places:
+            discounted.append(row)
+    return discounted
+
+
 def discounted_payment_ids(rows: Iterable[dict[str, Any]]) -> set[str]:
-    """Return the payments that hold a place in the launch offer.
+    """Return the payments that get the launch price.
 
     Places follow from the payments alone, so a rejected payment frees its place by itself.
     """
-    full_price = get_plan_limits("premium").price_pkr
-    # A lower amount still claims a place, so a typing mistake is checked against the offer.
-    claims = [
-        str(row["id"])
-        for row in _first_payments(rows).values()
-        if float(row["amount"]) < full_price
-    ]
-    return set(claims[: get_launch_offer().places])
+    return {str(row["id"]) for row in _discounted_payments(rows)}
 
 
 def is_offer_open(rows: Iterable[dict[str, Any]]) -> bool:
-    return len(discounted_payment_ids(rows)) < get_launch_offer().places
+    now = datetime.now(UTC)
+    taken = sum(_holds_place(claim, now) for claim in _discounted_payments(rows))
+    return taken < get_launch_offer().places
 
 
 def next_price(rows: list[dict[str, Any]], user_id: UUID) -> int:

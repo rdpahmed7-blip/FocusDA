@@ -13,7 +13,7 @@ from tests.test_phase8_api import _build_client
 HEADERS = {"Authorization": "Bearer t"}
 OFFER = get_launch_offer()
 FULL_PRICE = get_plan_limits("premium").price_pkr
-START = datetime(2026, 12, 1, tzinfo=UTC)
+START = datetime.now(UTC) - timedelta(hours=6)
 
 
 def _payment(minute: int, user_id: UUID | None = None, **fields: Any) -> dict[str, Any]:
@@ -66,6 +66,23 @@ def test_a_rejected_first_payment_can_be_sent_again() -> None:
     assert next_price([rejected], user_id) == OFFER.price_pkr
     again = _payment(1, user_id)
     assert discounted_payment_ids([rejected, again]) == {again["id"]}
+
+
+def test_unapproved_payments_hold_a_place_for_a_limited_time() -> None:
+    # Made-up payments from long ago, which no admin has looked at yet.
+    long_ago = -60 * OFFER.hold_hours
+    old = [_payment(long_ago - minute) for minute in range(OFFER.places)]
+    assert is_offer_open(old)
+
+    buyer = _payment(0)
+    assert buyer["id"] in discounted_payment_ids([*old, buyer])
+    # Approving the old ones later must not take back the price the buyer was shown.
+    reviewed_at = (START + timedelta(hours=1)).isoformat()
+    approved = [{**row, "status": "approved", "reviewed_at": reviewed_at} for row in old]
+    assert buyer["id"] in discounted_payment_ids([*approved, buyer])
+    assert not is_offer_open(approved)
+    late = _payment(120)
+    assert late["id"] not in discounted_payment_ids([*approved, late])
 
 
 def test_full_price_users_take_no_place() -> None:

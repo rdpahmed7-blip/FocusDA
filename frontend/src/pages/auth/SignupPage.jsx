@@ -4,7 +4,7 @@ import { authErrorMessage, pageUrl, supabase } from "../../api/supabase.js";
 import { Banner } from "../../components/ui/Banner.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Field, PasswordField } from "../../components/ui/Field.jsx";
-import { site } from "../../content/site.js";
+import { plansConfig, site } from "../../content/site.js";
 import { useLimitPause } from "../../hooks/useLimitPause.js";
 import { usePageMeta } from "../../hooks/usePageMeta.js";
 import { BrandPanel } from "../../templates/sections/BrandPanel.jsx";
@@ -12,13 +12,14 @@ import { FormCard } from "../../templates/sections/FormCard.jsx";
 import { accountFieldError } from "../../utils/validation.js";
 
 const copy = site.signup;
+const maxLength = plansConfig.limits.profile_field_max_length;
 
 const FIELDS = [
-  { name: "name", autoComplete: "name" },
+  { name: "name", autoComplete: "name", maxLength },
   { name: "email", type: "email", autoComplete: "email" },
   { name: "phone", type: "tel", autoComplete: "tel", help: copy.phone_help },
-  { name: "organization", autoComplete: "organization" },
-  { name: "job_role", autoComplete: "organization-title" },
+  { name: "organization", autoComplete: "organization", maxLength },
+  { name: "job_role", autoComplete: "organization-title", maxLength },
   {
     name: "password",
     autoComplete: "new-password",
@@ -52,7 +53,7 @@ export function SignupPage() {
 
     setSubmitting(true);
     const { email, password, ...profile } = values;
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
@@ -64,18 +65,8 @@ export function SignupPage() {
     });
     setSubmitting(false);
 
-    // For an address that already has an account, Supabase answers without identities.
-    if (error?.code === "user_already_exists" || data?.user?.identities?.length === 0) {
-      setErrors({
-        email: (
-          <>
-            {copy.errors.email_taken} <Link to={site.login.path}>{copy.email_taken_link}</Link>
-          </>
-        ),
-      });
-      return;
-    }
-    if (error) {
+    // An address that already has an account looks the same, so nobody can test who has one.
+    if (error && error.code !== "user_already_exists") {
       const message = authErrorMessage(error);
       setFormError(message);
       check(message);

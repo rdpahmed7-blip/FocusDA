@@ -1,25 +1,35 @@
 import asyncio
 import io
+import json
 import re
+import time
 import zipfile
 from typing import Any
 from uuid import uuid4
 
 import httpx
+import jwt
 import pandas as pd
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
+from jwt.algorithms import ECAlgorithm
 from openpyxl import Workbook
 from starlette.formparsers import MultiPartParser
 
-from app.core.auth import SupabaseAuthRepository
+from app.config import Settings
+from app.core.auth import JwksTokenVerifier, SupabaseAuthRepository
 from app.core.errors import AppError
 from app.core.rate_limit import load_rate_limit_rules
+from app.main import create_app
 from app.ml.formulas import FormulaError
 from app.ml.loader import load_dataframe
 from app.ml.predict import predict_what_if
+from tests.conftest import TEST_ENV
 from tests.test_contact import MESSAGE, RecordingProvider, make_client
 from tests.test_phase8_api import _build_client, _seed_analysis
 
+PRODUCTION = {**TEST_ENV, "EMAIL_PROVIDER": "resend"}
 AUTH = {"Authorization": "Bearer t"}
 KEYED = {**AUTH, "Idempotency-Key": "same-key"}
 CSV = b"region,spend\n" + b"".join(b"North,%d\n" % number for number in range(80))
@@ -222,3 +232,35 @@ def test_the_login_service_decides_whether_an_email_is_confirmed() -> None:
     user_id = uuid4()
     # The third answer comes from memory, because only two were available.
     assert [repo.is_email_confirmed(user_id) for _ in range(3)] == [False, True, True]
+
+
+@pytest.mark.parametrize(("environment", "status"), [("production", 404), ("development", 200)])
+def test_the_route_list_is_hidden_in_production(environment: str, status: int) -> None:
+    client = TestClient(
+        create_app(Settings(_env_file=None, **{**PRODUCTION, "APP_ENV": environment}))
+    )
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == status
+
+
+def test_tokens_with_made_up_keys_cause_no_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = {**ECAlgorithm.to_jwk(key.public_key(), as_dict=True), "kid": "real", "use": "sig"}
+    fetches: list[str] = []
+
+    def open_url(_self: Any, request: Any, **_kwargs: Any) -> io.BytesIO:
+        fetches.append(request.full_url)
+        return io.BytesIO(json.dumps({"keys": [public]}).encode())
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", open_url)
+    verifier = JwksTokenVerifier("https://db.example/jwks", "issuer")
+    claims = {"sub": "a", "iss": "issuer", "aud": "authenticated", "exp": time.time() + 60}
+
+    def token(key_id: str) -> str:
+        return jwt.encode(claims, key, "ES256", headers={"kid": key_id})
+
+    assert verifier.verify(token("real"))["sub"] == "a"
+    for number in range(20):
+        with pytest.raises(AppError):
+            verifier.verify(token(f"made-up-{number}"))
+    assert len(fetches) == 1

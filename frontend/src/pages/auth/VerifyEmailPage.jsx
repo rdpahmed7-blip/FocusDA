@@ -36,6 +36,9 @@ export function VerifyEmailPage() {
           <ResendLink email={email} justSent />
           <Link to={site.signup.path}>{copy.sent.change}</Link>
         </div>
+        <p className="form-note">
+          Already have an account? <Link to={site.login.path}>Log in</Link>
+        </p>
       </FormCard>
     );
   }
