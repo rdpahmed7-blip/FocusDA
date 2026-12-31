@@ -1,47 +1,36 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "../ui/Button.jsx";
-import { DataTable } from "../ui/DataTable.jsx";
 import { Dialog } from "../ui/Dialog.jsx";
+import { ChartData } from "./ChartData.jsx";
 import { ExportButtons } from "./ExportButtons.jsx";
-import { chartSummary, chartTable } from "./chartText.js";
 import { ZoomablePlot } from "./ZoomablePlot.jsx";
 
-/** W5: one chart with its title, export buttons, text summary and data table. */
-export function ChartCard({ spec, badge, canExport = true, children }) {
+/**
+ * W5: one chart with its title, export buttons, text summary and data table. A `plain` card
+ * leaves the export and the data to the page; `children` stand beside the title.
+ */
+export function ChartCard({ spec, badge, plain = false, children }) {
   const [fullScreen, setFullScreen] = useState(false);
-  const summary = useMemo(() => chartSummary(spec), [spec]);
-  const data = useMemo(() => chartTable(spec), [spec]);
-  const plot = <ZoomablePlot spec={spec} summary={summary} />;
 
   return (
     <section className="card chart-card">
-      <div className="chart-head">
+      <ZoomablePlot spec={spec}>
         <h2>{spec.title}</h2>
         {badge}
-        {canExport ? (
+        {plain ? null : (
           <div className="chart-exports">
             <ExportButtons spec={spec} />
           </div>
-        ) : null}
-      </div>
-      {children}
-      {plot}
+        )}
+        {children}
+      </ZoomablePlot>
       <Button variant="secondary" className="full-screen-button" onClick={() => setFullScreen(true)}>
         View full screen
       </Button>
-      <p className="helper-text">{summary}</p>
-      <details className="chart-data">
-        <summary>View data as a table</summary>
-        <DataTable caption={spec.title} columns={data.columns} rows={data.rows} />
-        {data.total > data.rows.length ? (
-          <p className="helper-text">
-            First {data.rows.length} of {data.total.toLocaleString("en-US")} rows.
-          </p>
-        ) : null}
-      </details>
+      {plain ? null : <ChartData spec={spec} />}
       {fullScreen ? (
         <Dialog title={spec.title} full onClose={() => setFullScreen(false)}>
-          {plot}
+          <ZoomablePlot spec={spec} />
         </Dialog>
       ) : null}
     </section>
