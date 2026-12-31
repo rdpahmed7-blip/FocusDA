@@ -8,11 +8,28 @@ export const USER_LINKS = [
   { to: ACCOUNT_MANUAL_PATH, label: "Manual" },
 ];
 
-export const ADMIN_LINKS = [
-  { to: "/admin/payments", label: "Payments", icon: "package" },
-  { to: "/admin/users", label: "Users", icon: "users" },
-  { to: "/admin/analytics", label: "Analytics", icon: "chart" },
-  { to: "/admin/audit", label: "Audit log", icon: "shield" },
+export const ADMIN_SECTIONS = [
+  {
+    title: "Financial analytics",
+    links: [
+      { to: "/admin/finance", label: "Revenue", icon: "trend" },
+      { to: "/admin/payments", label: "Payments", icon: "package" },
+    ],
+  },
+  {
+    title: "User analytics",
+    links: [
+      { to: "/admin/analytics", label: "User activity", icon: "chart" },
+      { to: "/admin/users", label: "Users", icon: "users" },
+    ],
+  },
+  {
+    title: "Admin control",
+    links: [
+      { to: "/admin/admins", label: "Admins", icon: "shield" },
+      { to: "/admin/audit", label: "Audit log", icon: "book" },
+    ],
+  },
 ];
 
 /** `manual` names the manual section that explains the step. */

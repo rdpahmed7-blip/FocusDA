@@ -1,9 +1,9 @@
-import { NavLinks } from "./NavLinks.jsx";
+import { NavSections } from "./NavSections.jsx";
 
-export function SideNav({ label, links }) {
+export function SideNav({ label, sections }) {
   return (
     <nav className="side-nav" aria-label={label}>
-      <NavLinks links={links} />
+      <NavSections sections={sections} />
     </nav>
   );
 }

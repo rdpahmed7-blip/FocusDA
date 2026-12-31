@@ -1,10 +1,7 @@
-import re
-
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.schemas.fields import check_email
 from app.services.plans import get_limits
-
-EMAIL_PATTERN = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 
 
 class ContactRequest(BaseModel):
@@ -27,6 +24,4 @@ class ContactRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, value: str) -> str:
-        if not EMAIL_PATTERN.fullmatch(value):
-            raise ValueError("Enter a valid email address.")
-        return value
+        return check_email(value)

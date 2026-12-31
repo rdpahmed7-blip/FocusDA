@@ -49,9 +49,11 @@ const userPages = group("RequireVerified", [
 const adminPages = group("RequireAdmin", [
   group("AuthLayout", [page("/admin/totp", "TotpPage")]),
   group("AdminLayout", [
+    page("/admin/finance", "AdminFinancePage"),
     page("/admin/payments", "AdminPaymentsPage"),
     page("/admin/users", "AdminUsersPage"),
     page("/admin/analytics", "AdminAnalyticsPage"),
+    page("/admin/admins", "AdminAccountsPage"),
     page("/admin/audit", "AdminAuditPage"),
   ]),
 ]);

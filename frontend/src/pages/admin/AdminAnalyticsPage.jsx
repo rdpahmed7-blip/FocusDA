@@ -9,6 +9,8 @@ import { StatCard } from "../../components/ui/StatCard.jsx";
 import { messages } from "../../content/site.js";
 import { useLoad } from "../../hooks/useApi.js";
 import { AppPage } from "../../templates/page/AppPage.jsx";
+import { monthlyColumns, shareDonut } from "../../utils/adminCharts.js";
+import { ordinaryUsers } from "../../utils/accounts.js";
 
 const PERIODS = [
   { value: "7d", label: "Last 7 days" },
@@ -18,8 +20,8 @@ const PERIODS = [
 
 const TILES = [
   ["total_users", "Total users", "users"],
+  ["premium_users", "Paid users", "trend"],
   ["active_users", "Active users", "user"],
-  ["premium_users", "Premium users", "trend"],
   ["analyses", "Analyses", "chart"],
 ];
 
@@ -33,49 +35,49 @@ function analysesPerDay(days) {
   });
 }
 
-function revenueByMonth(months) {
-  return localSpec({
-    type: "column",
-    title: "Revenue by month",
-    xTitle: "Month",
-    yTitle: "Revenue",
-    unit: "Rs.",
-    trace: {
-      labels: months.map(({ month }) => month),
-      values: months.map(({ amount }) => amount),
-    },
+/** "2026-12" for a moment in December 2026, as the server names its months. */
+function monthOf(moment) {
+  const date = new Date(moment);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function newUsersByMonth(users, months) {
+  const joined = users.map(({ created_at: moment }) => monthOf(moment));
+  return monthlyColumns({
+    title: "New users by month",
+    yTitle: "New users",
+    rows: months.map(({ month }) => [month, joined.filter((other) => other === month).length]),
   });
 }
 
-function planSplit({ total_users: total, premium_users: premium }) {
-  return localSpec({
-    type: "donut",
-    title: "Free and Premium",
-    xTitle: "Plan",
-    yTitle: "Users",
-    trace: { labels: ["Free", "Premium"], values: [total - premium, premium] },
-  });
-}
-
-function Figures({ data, onChangeDates }) {
+function Figures({ data, users, onChangeDates }) {
   const specs = useMemo(
     () => ({
       days: analysesPerDay(data.analyses_per_day),
-      months: revenueByMonth(data.monthly_revenue),
-      plans: planSplit(data),
+      joined: newUsersByMonth(users, data.monthly_revenue),
+      plans: shareDonut({
+        title: "Free and paid users",
+        xTitle: "Plan",
+        yTitle: "Users",
+        parts: { Free: data.total_users - data.premium_users, Premium: data.premium_users },
+      }),
     }),
-    [data]
+    [data, users]
   );
-  const quiet = data.analyses === 0 && data.revenue === 0;
+  const suspended = users.filter(({ status }) => status === "suspended").length;
   return (
     <div className="stack">
       <Reveal className="stat-grid stat-grid-five">
         {TILES.map(([key, label, icon]) => (
           <StatCard key={key} icon={icon} label={label} value={data[key]} />
         ))}
-        <StatCard icon="package" label="Revenue (Rs.)" value={data.revenue} />
+        <StatCard icon="lock" label="Suspended users" value={suspended} />
       </Reveal>
-      {quiet ? (
+      <div className="two-columns">
+        <ChartCard spec={specs.joined} />
+        <ChartCard spec={specs.plans} />
+      </div>
+      {data.analyses === 0 ? (
         <section className="card notice-card">
           <p>{messages.empty_states.analytics}</p>
           <Button variant="secondary" onClick={onChangeDates}>
@@ -85,33 +87,34 @@ function Figures({ data, onChangeDates }) {
       ) : (
         <ChartCard spec={specs.days} />
       )}
-      <div className="two-columns">
-        <ChartCard spec={specs.months} />
-        <ChartCard spec={specs.plans} />
-      </div>
     </div>
   );
 }
 
-function PeriodFigures({ period, onChangeDates }) {
-  const { data, error, reload } = useLoad(`/admin/analytics?period=${period}`);
+function PeriodFigures({ period, accounts, onChangeDates }) {
+  const figures = useLoad(`/admin/analytics?period=${period}`);
+  const users = useMemo(() => accounts.data && ordinaryUsers(accounts.data), [accounts.data]);
+  const reload = () => Promise.all([figures.reload(), accounts.reload()]);
+  const error = figures.error ?? accounts.error;
   if (error) return <ErrorState error={error} title="Could not load figures." onRetry={reload} />;
-  return data ? <Figures data={data} onChangeDates={onChangeDates} /> : <LoadingState onRetry={reload} />;
+  if (!figures.data || !users) return <LoadingState onRetry={reload} />;
+  return <Figures data={figures.data} users={users} onChangeDates={onChangeDates} />;
 }
 
 export function AdminAnalyticsPage() {
   const [period, setPeriod] = useState("30d");
+  const accounts = useLoad("/admin/users");
   const dates = useRef(null);
   const showDates = () => dates.current.querySelector("[aria-pressed=true]").focus();
   return (
     <AppPage
-      title="Analytics"
+      title="User analytics"
       icon="chart"
-      text="Track how the product is doing."
+      text="See who uses FocusDA and how much."
       actions={
         <div ref={dates}>
           <SegmentedControl
-            label="Date range"
+            label="Dates for active users and analyses"
             options={PERIODS}
             value={period}
             onChange={setPeriod}
@@ -119,7 +122,7 @@ export function AdminAnalyticsPage() {
         </div>
       }
     >
-      <PeriodFigures period={period} onChangeDates={showDates} />
+      <PeriodFigures period={period} accounts={accounts} onChangeDates={showDates} />
     </AppPage>
   );
 }

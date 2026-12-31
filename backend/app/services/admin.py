@@ -1,8 +1,11 @@
+import contextlib
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 import httpx
+
+from app.core.errors import AppError
 
 AUTH_USERS_PER_PAGE = 1000
 ANALYTICS_RANGE_DAYS = {"7d": 7, "30d": 30, "12m": 365}
@@ -23,6 +26,8 @@ class AdminRepository(Protocol):
     def list_users(self) -> list[dict[str, Any]]: ...
 
     def update_user_profile(self, user_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
+
+    def create_admin(self, *, email: str, name: str, password: str) -> dict[str, Any]: ...
 
     def get_user_email(self, user_id: UUID) -> str | None: ...
 
@@ -45,6 +50,22 @@ class SavedReportRepository(Protocol):
     ) -> dict[str, Any]: ...
 
     def list_reports(self, user_id: UUID) -> list[dict[str, Any]]: ...
+
+
+def _refused_account_error(reply: dict[str, Any]) -> AppError:
+    if reply.get("error_code") == "email_exists":
+        return AppError(
+            409,
+            "EMAIL_IN_USE",
+            "This email already has an account.",
+            "Use another email address for the admin.",
+        )
+    return AppError(
+        400,
+        "ADMIN_NOT_CREATED",
+        "The account could not be created.",
+        "Check the email address and choose a stronger password.",
+    )
 
 
 class SupabaseAdminRepository:
@@ -136,6 +157,46 @@ class SupabaseAdminRepository:
         resp.raise_for_status()
         rows = resp.json()
         return rows[0] if rows else fields
+
+    def create_admin(self, *, email: str, name: str, password: str) -> dict[str, Any]:
+        resp = self._request(
+            "POST",
+            "/auth/v1/admin/users",
+            headers=self._headers,
+            json_body={
+                "email": email,
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": {"name": name},
+            },
+        )
+        if resp.status_code in (400, 422):
+            raise _refused_account_error(resp.json())
+        resp.raise_for_status()
+        user_id = str(resp.json()["id"])
+        try:
+            profile = self._request(
+                "POST",
+                "/rest/v1/profiles",
+                headers={
+                    **self._headers,
+                    "Prefer": "resolution=merge-duplicates,return=representation",
+                },
+                json_body={
+                    "id": user_id,
+                    "name": name,
+                    "role": "admin",
+                    "status": "active",
+                    "must_change_password": True,
+                },
+            )
+            profile.raise_for_status()
+        except httpx.HTTPError:
+            # Left behind, the login would be an ordinary user and block a second try.
+            with contextlib.suppress(httpx.HTTPError):
+                self._request("DELETE", f"/auth/v1/admin/users/{user_id}", headers=self._headers)
+            raise
+        return profile.json()[0]
 
     def get_user_email(self, user_id: UUID) -> str | None:
         resp = self._request(

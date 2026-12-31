@@ -346,6 +346,13 @@ class _FakeAdminRepo:
         profile.update(fields)
         return profile
 
+    def create_admin(self, *, email: str, name: str, password: str) -> dict[str, Any]:
+        user_id = uuid4()
+        self.emails[str(user_id)] = email
+        return self.update_user_profile(
+            user_id, {"name": name, "role": "admin", "must_change_password": True}
+        )
+
     def get_user_email(self, user_id: UUID) -> str | None:
         return self.emails.get(str(user_id))
 

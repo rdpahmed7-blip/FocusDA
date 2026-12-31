@@ -44,11 +44,9 @@ function UsageAndPayments({ userId }) {
   );
 }
 
-/** Content of the user drawer; an admin account offers no actions. */
+/** Content of the user drawer. */
 export function UserDetail({ user, onAction }) {
-  const actions = Object.entries(USER_ACTIONS).filter(
-    ([, { applies }]) => user.role !== "admin" && applies(user)
-  );
+  const actions = Object.entries(USER_ACTIONS).filter(([, { applies }]) => applies(user));
   return (
     <div className="stack">
       <div className="user-head">
@@ -66,7 +64,7 @@ export function UserDetail({ user, onAction }) {
       </dl>
       <div className="button-row">
         {actions.map(([name, { label, tone = "secondary" }]) => (
-          <Button key={name} variant={tone} onClick={() => onAction(name)}>
+          <Button key={name} variant={tone} onClick={() => onAction(name, user)}>
             {label}
           </Button>
         ))}

@@ -3,6 +3,7 @@ import { messages, plansConfig } from "../../content/site.js";
 import { useApi } from "../../hooks/useApi.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.jsx";
 import { Field } from "../ui/Field.jsx";
+import { Person } from "./Person.jsx";
 
 const MAX_GRANT = plansConfig.limits.admin_token_grant_max;
 
@@ -69,6 +70,7 @@ export function UserActionDialog({ user, name, onDone, onClose }) {
       onConfirm={confirm}
       onClose={onClose}
     >
+      <Person name={user.name} email={user.email} />
       {name === "grant" ? (
         <>
           <Field label="Tokens" type="number" min="1" max={MAX_GRANT} {...field("amount")} />

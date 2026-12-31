@@ -154,6 +154,13 @@
       "cancel": "Cancel",
       "confirm": "Reject"
     },
+    "add_admin": {
+      "title": "Add an admin",
+      "text": "They can use every admin page, approve payments, suspend accounts and add other admins.",
+      "password_help": "At least {length} characters. Give it in person or by phone. They must change it when they first log in.",
+      "cancel": "Cancel",
+      "confirm": "Add admin"
+    },
     "suspend": {
       "title": "Suspend this user?",
       "text": "They cannot use FocusDA until reactivated.",
