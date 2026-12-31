@@ -144,12 +144,27 @@
     },
     "problem": {
       "title": "The problem.",
-      "text": "Business users hold valuable data but lack coding and statistics skills, so questions wait for an analyst and spreadsheets stay under-used."
+      "text": "Business users hold valuable data but lack coding and statistics skills, so questions wait for an analyst and spreadsheets stay under-used.",
+      "icon": "alert",
+      "items": [
+        { "icon": "code", "label": "No coding skills" },
+        { "icon": "chart", "label": "No statistics skills" },
+        { "icon": "clock", "label": "Waiting for an analyst" },
+        { "icon": "package", "label": "Under-used spreadsheets" }
+      ]
     },
     "answer": {
       "title": "Our answer.",
-      "text": "One guided path from upload to charts and predictions, explained in plain language."
+      "text": "One guided path from upload to charts and predictions, explained in plain language.",
+      "icon": "check",
+      "items": [
+        { "icon": "upload", "label": "Guided upload" },
+        { "icon": "chart", "label": "Clear charts" },
+        { "icon": "trend", "label": "Predictions" },
+        { "icon": "book", "label": "Plain language" }
+      ]
     },
+    "motion": { "pause": "Pause motion", "play": "Play motion" },
     "vision": "Upload a spreadsheet. Pick what matters. Get answers.",
     "principles": [
       { "icon": "target", "title": "Simple", "text": "One clear action at a time." },
