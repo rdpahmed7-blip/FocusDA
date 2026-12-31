@@ -14,6 +14,30 @@ const LEGENDS = {
 // Drawing every point of a large file as SVG would freeze the browser.
 const MAX_POINTS = 5000;
 const TITLE_GAP = 16;
+const POINT_SIZE = 8;
+const LABEL_FONT = { size: 12 };
+const MIN_LABEL_SIZE = 10;
+const LABEL_LETTER_WIDTH = 7;
+const LABEL_GAP = 8;
+const AXIS_SPACE = 100;
+const BAR_GAP = 0.35;
+// Labels under values this close to zero would cover the axis.
+const LOW_VALUE_SHARE = 0.15;
+// Rows can be thinner than the text, so it stands beside the bar at its full size.
+const BESIDE_BAR = { textposition: "outside", constraintext: "none", cliponaxis: false };
+// Fewer labels than one in five points say little and hide the line.
+const MAX_LABEL_STEP = 5;
+const SHORT_NUMBER = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+
+/** Middle value, or the mean of the two middle ones. */
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const half = (sorted.length - 1) / 2;
+  return (sorted[Math.floor(half)] + sorted[Math.ceil(half)]) / 2;
+}
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
@@ -37,6 +61,73 @@ export function valueFormatter(spec) {
   return (value) => `${prefix}${format.format(value)}${suffix}`;
 }
 
+/** How many labels fit side by side. */
+function labelRoom(texts, width) {
+  const longest = Math.max(...texts.map((text) => text.length));
+  return Math.max(1, (width - AXIS_SPACE) / (longest * LABEL_LETTER_WIDTH + LABEL_GAP));
+}
+
+/** Full values where they fit side by side, otherwise short ones such as 1.03M. */
+function labelTexts(spec, values, width) {
+  const full = values.map(valueFormatter(spec));
+  if (values.length <= labelRoom(full, width)) return full;
+  const { suffix } = numberStyle(spec);
+  return values.map((value) => `${SHORT_NUMBER.format(value)}${suffix}`);
+}
+
+/**
+ * Places of the points that get a label. Without room for all of them, the highest and the lowest
+ * value keep theirs and the others are spread evenly.
+ */
+function labelledPoints(spec, values, texts, width) {
+  const all = values.map((_, index) => index);
+  const step = Math.ceil(values.length / labelRoom(texts, width));
+  if (step === 1) return all;
+  const marked = [values.indexOf(Math.max(...values)), values.indexOf(Math.min(...values))];
+  // Points of a scatter chart stand in no order, so labels between them would collide.
+  const spread = (index) =>
+    spec.type !== "scatter" &&
+    step <= MAX_LABEL_STEP &&
+    index % step === 0 &&
+    marked.every((mark) => Math.abs(index - mark) >= step);
+  return all.filter((index) => marked.includes(index) || spread(index));
+}
+
+/** Below a dip and above everything else, so that the line does not cross its labels. */
+function labelSides(values) {
+  const lowEdge = Math.max(...values) * LOW_VALUE_SHARE;
+  return values.map((value, index) => {
+    const { [index - 1]: before = value, [index + 1]: after = value } = values;
+    return value < (before + after) / 2 && value > lowEdge ? "bottom center" : "top center";
+  });
+}
+
+/** A layer with only the labels, because Plotly loses labels between blank ones on a redraw. */
+function pointLabels(spec, x, y, width, extra = {}) {
+  if (!spec.options.labels) return [];
+  const texts = labelTexts(spec, y, width);
+  const sides = labelSides(y);
+  const points = labelledPoints(spec, y, texts, width);
+  const pick = (list) => points.map((index) => list[index]);
+  return [
+    {
+      type: "scatter",
+      // The invisible markers push the text clear of the drawn points.
+      mode: "markers+text",
+      marker: { size: POINT_SIZE, opacity: 0 },
+      x: pick(x),
+      y: pick(y),
+      text: pick(texts),
+      textposition: spec.type === "line" || spec.type === "area" ? pick(sides) : "top center",
+      textfont: LABEL_FONT,
+      cliponaxis: false,
+      hoverinfo: "skip",
+      showlegend: false,
+      ...extra,
+    },
+  ];
+}
+
 /** Series colours from the brand palette, starting at the chosen one. */
 function seriesColor(spec, index) {
   const start = spec.options.palette ?? 0;
@@ -44,17 +135,18 @@ function seriesColor(spec, index) {
 }
 
 /** Bars of one series, upright or lying down. */
-function bars(spec, categories, values, extra = {}) {
+function bars(spec, categories, values, width, extra = {}) {
   const horizontal = HORIZONTAL.has(spec.type);
-  const text = values.map(valueFormatter(spec));
   return {
     type: "bar",
     orientation: horizontal ? "h" : "v",
     x: horizontal ? values : categories,
     y: horizontal ? categories : values,
-    text,
+    text: labelTexts(spec, values, horizontal ? Infinity : width * (1 - BAR_GAP)),
+    customdata: values.map(valueFormatter(spec)),
     textposition: spec.options.labels ? "auto" : "none",
-    hovertemplate: `%{${horizontal ? "y" : "x"}}: %{text}<extra>%{fullData.name}</extra>`,
+    textfont: LABEL_FONT,
+    hovertemplate: `%{${horizontal ? "y" : "x"}}: %{customdata}<extra>%{fullData.name}</extra>`,
     name: "",
     marker: { color: seriesColor(spec, 0) },
     ...extra,
@@ -78,8 +170,9 @@ function histogram(spec) {
   }));
 }
 
-function boxes(spec) {
-  return spec.traces.map(({ name, y }) => ({
+/** Boxes with the middle value written on each one. */
+function boxes(spec, width) {
+  const groups = spec.traces.map(({ name, y }) => ({
     type: "box",
     name,
     y,
@@ -87,24 +180,34 @@ function boxes(spec) {
     marker: { color: seriesColor(spec, 0) },
     line: { width: 2 },
   }));
+  const filled = spec.traces.filter(({ y }) => y.length > 0);
+  return [
+    ...groups,
+    ...pointLabels(spec, filled.map(({ name }) => name), filled.map(({ y }) => median(y)), width, {
+      mode: "text",
+      textfont: { ...LABEL_FONT, color: colors.navy, weight: 600 },
+    }),
+  ];
 }
 
-function scatter(spec) {
+function scatter(spec, width) {
   const [{ x, y, trendline, trendline_name: lineName = "Trend line" }] = spec.traces;
   const step = pointStep(x.length);
   const everyStep = (_, index) => index % step === 0;
+  const drawn = { x: x.filter(everyStep), y: y.filter(everyStep) };
   const points = {
     type: "scatter",
     mode: "markers",
     name: spec.y_title,
-    x: x.filter(everyStep),
-    y: y.filter(everyStep),
-    marker: { color: seriesColor(spec, 0), size: 8, opacity: 0.7 },
+    ...drawn,
+    marker: { color: seriesColor(spec, 0), size: POINT_SIZE, opacity: 0.7 },
     hovertemplate: `${spec.x_title}: %{x}<br>${spec.y_title}: %{y}<extra></extra>`,
   };
-  if (!trendline) return [points];
+  const labels = pointLabels(spec, drawn.x, drawn.y, width);
+  if (!trendline) return [points, ...labels];
   return [
     points,
+    ...labels,
     {
       type: "scatter",
       mode: "lines",
@@ -117,22 +220,24 @@ function scatter(spec) {
   ];
 }
 
-function line(spec) {
-  return spec.traces.map(({ x, y }) => ({
-    type: "scatter",
-    mode: spec.options.labels ? "lines+markers+text" : "lines+markers",
-    x,
-    y,
-    text: y.map(valueFormatter(spec)),
-    textposition: "top center",
-    fill: spec.type === "area" ? "tozeroy" : "none",
-    line: { color: seriesColor(spec, 0), width: 2 },
-    marker: { size: 8 },
-    hovertemplate: "%{x}: %{text}<extra></extra>",
-  }));
+function line(spec, width) {
+  return spec.traces.flatMap(({ x, y }) => [
+    {
+      type: "scatter",
+      mode: "lines+markers",
+      x,
+      y,
+      customdata: y.map(valueFormatter(spec)),
+      fill: spec.type === "area" ? "tozeroy" : "none",
+      line: { color: seriesColor(spec, 0), width: 2 },
+      marker: { size: POINT_SIZE },
+      hovertemplate: "%{x}: %{customdata}<extra></extra>",
+    },
+    ...pointLabels(spec, x, y, width),
+  ]);
 }
 
-function donut(spec) {
+function donut(spec, width) {
   const [{ labels, values }] = spec.traces;
   return [
     {
@@ -141,11 +246,13 @@ function donut(spec) {
       labels,
       values,
       sort: false,
+      automargin: true,
       direction: "clockwise",
-      text: values.map(valueFormatter(spec)),
-      textinfo: spec.options.labels ? "label+text" : "label+percent",
+      text: labelTexts(spec, values, width),
+      customdata: values.map(valueFormatter(spec)),
+      textinfo: spec.options.labels ? "label+text+percent" : "label+percent",
       textposition: "outside",
-      hovertemplate: "%{label}: %{text} (%{percent})<extra></extra>",
+      hovertemplate: "%{label}: %{customdata} (%{percent})<extra></extra>",
       marker: {
         colors: labels.map((_, index) => seriesColor(spec, index)),
         line: { color: colors.white, width: 2 },
@@ -155,7 +262,7 @@ function donut(spec) {
 }
 
 /** Steps from zero to the total, each starting where the one before ended. */
-function waterfall(spec) {
+function waterfall(spec, width) {
   const [{ labels, values }] = spec.traces;
   let end = 0;
   const base = values.map((value) => {
@@ -164,7 +271,7 @@ function waterfall(spec) {
     return start;
   });
   return [
-    bars(spec, [...labels, "Total"], [...values, sum(values)], {
+    bars(spec, [...labels, "Total"], [...values, sum(values)], width, {
       base: [...base, 0],
       marker: {
         color: [
@@ -176,15 +283,21 @@ function waterfall(spec) {
   ];
 }
 
-function stackedBars(spec) {
+function stackedBars(spec, width) {
   const series = spec.traces.map(({ name, x, y }, index) =>
-    bars(spec, x, y, {
+    bars(spec, x, y, width, {
       name,
       marker: {
         color: seriesColor(spec, index),
         line: { color: colors.white, width: 1 },
         // Series beyond the six brand colours stay distinguishable by their stripes.
-        pattern: { shape: index < chartColors.length ? "" : "/", fgcolor: colors.white },
+        pattern: {
+          shape: index < chartColors.length ? "" : "/",
+          bgcolor: seriesColor(spec, index),
+          fgcolor: colors.white,
+          fgopacity: 0.35,
+          solidity: 0.15,
+        },
       },
     })
   );
@@ -210,8 +323,10 @@ function stackedBars(spec) {
   ];
 }
 
-function plainBars(spec) {
-  return spec.traces.map(({ labels, values, x = labels, y = values }) => bars(spec, x, y));
+function plainBars(spec, width) {
+  return spec.traces.map(({ labels, values, x = labels, y = values }) =>
+    bars(spec, x, y, width, HORIZONTAL.has(spec.type) && spec.options.labels ? BESIDE_BAR : {})
+  );
 }
 
 const BUILDERS = {
@@ -227,21 +342,24 @@ const BUILDERS = {
   stacked_column_100: stackedBars,
 };
 
-/** Turn the backend chart specification into Plotly data and layout. */
-export function buildFigure(spec) {
-  const data = (BUILDERS[spec.type] ?? plainBars)(spec);
+/** Turn the backend chart specification into Plotly data and layout for a chart of this width. */
+export function buildFigure(spec, width) {
+  const data = (BUILDERS[spec.type] ?? plainBars)(spec, width);
   const horizontal = HORIZONTAL.has(spec.type);
   const showLegend =
     spec.options.legend_position !== "none" &&
-    (isStacked(spec.type) || (spec.type === "scatter" && data.length > 1));
+    (isStacked(spec.type) || (spec.type === "scatter" && Boolean(spec.traces[0].trendline)));
+
+  const besideBars = data.filter(({ textposition }) => textposition === "outside" && horizontal);
+  const labelLetters = Math.max(0, ...besideBars.flatMap(({ text }) => text.map((t) => t.length)));
 
   const { prefix, suffix } = numberStyle(spec);
   const unit = [prefix.trim(), suffix].join("");
   const titleOf = (title, hasUnit) => ({
-    text: hasUnit && unit && title ? `${title} (${unit})` : title,
+    text: hasUnit && unit && title && !title.endsWith(`(${unit})`) ? `${title} (${unit})` : title,
     standoff: TITLE_GAP,
   });
-  const axis = { gridcolor: colors.line, zerolinecolor: colors.line, automargin: true };
+  const axis = { gridcolor: colors.line, zerolinecolor: colors.line, automargin: true, fixedrange: true };
   const valueAxis = {
     ...axis,
     tickprefix: prefix,
@@ -272,11 +390,13 @@ export function buildFigure(spec) {
     data,
     layout: {
       barmode: "stack",
-      bargap: spec.type === "histogram" ? 0 : 0.35,
+      dragmode: false,
+      uniformtext: { mode: "hide", minsize: MIN_LABEL_SIZE },
+      bargap: spec.type === "histogram" ? 0 : BAR_GAP,
       font: { family: typography.fontFamily, size: 14, color: colors.ink },
       paper_bgcolor: colors.white,
       plot_bgcolor: colors.white,
-      margin: { t: 32, r: 24, b: 48, l: 48 },
+      margin: { t: 32, r: 24 + labelLetters * LABEL_LETTER_WIDTH, b: 48, l: 48 },
       showlegend: showLegend,
       legend: { ...LEGENDS[spec.options.legend_position], traceorder: "normal" },
       hoverlabel: { bgcolor: colors.navy, font: { color: colors.white } },

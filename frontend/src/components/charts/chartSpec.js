@@ -1,4 +1,4 @@
-const DEFAULT_OPTIONS = { format: "number", decimals: 2, legend_position: "top" };
+const DEFAULT_OPTIONS = { format: "number", decimals: 2, legend_position: "top", labels: true };
 
 export const valueFormat = (unit) => (unit ? "currency" : "number");
 
