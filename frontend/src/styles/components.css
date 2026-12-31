@@ -524,11 +524,16 @@ form > .spinner-wrap {
 }
 
 /* Cards */
+:root {
+  --card-edge: 4px solid var(--color-teal);
+}
+
 .feature-card {
   display: block;
   height: 100%;
   padding: var(--space-6);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
   color: var(--color-ink);
@@ -584,6 +589,7 @@ form > .spinner-wrap {
   justify-content: center;
   padding: var(--space-8) var(--space-6);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
   text-align: center;
