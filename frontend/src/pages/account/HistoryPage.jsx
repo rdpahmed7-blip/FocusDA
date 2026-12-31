@@ -14,30 +14,55 @@ import { useLoad } from "../../hooks/useApi.js";
 import { AppPage } from "../../templates/page/AppPage.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
 import { formatRecentDate } from "../../utils/format.js";
+import { reportTasks } from "../../utils/reportNotes.js";
 import { filterReports, headlineText, TASK_NAMES } from "../../utils/reports.js";
 
 const PATH = "/history";
-const INTRO = { title: "History", icon: "clock", text: "Read your saved reports." };
+const INTRO = { title: "History", icon: "clock", text: "See what you did and what it means for your business." };
 const NO_FILTERS = { search: "", from: "", to: "" };
 const PREMIUM_CARD = site.pricing.cards.find(({ premium }) => premium);
 
-function TaskChip({ task }) {
+function TaskList({ report }) {
   return (
-    <span className={`chip ${task === "regression" ? "chip-mint" : "chip-gold"}`}>
-      {TASK_NAMES[task]}
-    </span>
+    <ul className="task-list">
+      {reportTasks(report).map(({ name, analysis }) => (
+        <li key={name}>
+          <Icon name="check" />
+          <span>
+            <strong>{name}</strong>
+            {analysis}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The main result of each task; the opened report has the others. */
+function MainNotes({ report }) {
+  return (
+    <div className="main-notes">
+      {reportTasks(report).map(({ name, notes }) => (
+        <p key={name}>
+          <strong>{name}:</strong> {notes[0]}
+        </p>
+      ))}
+      <Link to={`${PATH}/${report.id}`} aria-label={`Read all notes for ${report.label}`}>
+        Read all notes
+      </Link>
+    </div>
   );
 }
 
 const COLUMNS = [
-  { key: "created_at", label: "Date", render: (row) => formatRecentDate(row.created_at) },
-  { key: "label", label: "Label", render: (row) => <Link to={`${PATH}/${row.id}`}>{row.label}</Link> },
-  { key: "task", label: "Task type", render: (row) => <TaskChip task={row.task} /> },
   {
-    key: "headline_metric",
-    label: "Headline metric",
-    render: (row) => headlineText(row.headline_metric),
+    key: "created_at",
+    label: "Date",
+    render: (row) => <span className="nowrap">{formatRecentDate(row.created_at)}</span>,
   },
+  { key: "label", label: "Predicted", render: (row) => <strong>{row.label}</strong> },
+  { key: "task", label: "Tasks", render: (row) => <TaskList report={row} /> },
+  { key: "report_text", label: "Notes", render: (row) => <MainNotes report={row} /> },
 ];
 
 const FILTERS = [
@@ -51,11 +76,24 @@ function SavedReport({ report }) {
     <div className="stack-small">
       <div className="report-head">
         <h3>{report.label}</h3>
-        <TaskChip task={report.task} />
         <p className="report-metric">{headlineText(report.headline_metric)}</p>
         <p className="helper-text">{formatRecentDate(report.created_at)}</p>
       </div>
-      <pre className="report-text">{report.report_text}</pre>
+      {reportTasks(report).map(({ name, analysis, notes }) => (
+        <section key={name} className="report-task">
+          <h4>{name}</h4>
+          <p className="helper-text">{analysis}</p>
+          <ul>
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <details>
+        <summary>Full report with all figures</summary>
+        <pre className="report-text">{report.report_text}</pre>
+      </details>
       <p className="note-box">Charts, data and models are not stored.</p>
     </div>
   );
@@ -111,6 +149,7 @@ function ReportList({ reports }) {
         rows={found}
         rowKey={({ id }) => id}
         rowClass={({ id }) => (id === reportId ? "row-selected" : undefined)}
+        stacked
         empty="No saved report matches."
       />
       <Drawer
