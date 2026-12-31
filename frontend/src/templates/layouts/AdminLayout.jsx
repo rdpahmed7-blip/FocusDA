@@ -1,5 +1,5 @@
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
-import { ADMIN_LINKS } from "../../app/navigation.js";
+import { ADMIN_SECTIONS } from "../../app/navigation.js";
 import { AdminWelcome } from "../../components/admin/AdminWelcome.jsx";
 import { SideNav } from "../../components/layout/SideNav.jsx";
 import { ConnectionBanner } from "../../components/layout/ConnectionBanner.jsx";
@@ -23,18 +23,21 @@ export function AdminLayout() {
   const { ending, stay } = useIdleSignOut(plansConfig.limits.admin_idle_timeout_minutes, endSession);
 
   const pending = payments.data?.filter(({ status }) => status === "pending").length;
-  const links = ADMIN_LINKS.map((link) =>
-    link.to === "/admin/payments" ? { ...link, count: pending } : link
-  );
+  const sections = ADMIN_SECTIONS.map((section) => ({
+    ...section,
+    links: section.links.map((link) =>
+      link.to === "/admin/payments" ? { ...link, count: pending } : link
+    ),
+  }));
 
   return (
     <div className="layout-shell">
       <AdminWelcome />
       <SkipLink />
-      <TopBar home="/admin/payments" title="Admin" links={links} />
+      <TopBar home="/admin/payments" title="Admin" sections={sections} />
       <ConnectionBanner />
       <div className="admin-body">
-        <SideNav label="Admin" links={links} />
+        <SideNav label="Admin" sections={sections} />
         <main id="content" className="app-content">
           <Outlet context={payments} />
         </main>

@@ -8,12 +8,14 @@ import { Icon } from "../ui/Icon.jsx";
 import { Logo } from "../ui/Logo.jsx";
 import { Menu } from "../ui/Menu.jsx";
 import { NavLinks } from "./NavLinks.jsx";
+import { NavSections } from "./NavSections.jsx";
 
 /**
  * W1: navy bar of the signed-in areas. Its links move into a drawer on small screens; an area
- * with a `title` has them in a sidebar instead. `children` stand beside the profile menu.
+ * with a `title` has them in a sidebar instead, grouped in `sections`. `children` stand beside the
+ * profile menu.
  */
-export function TopBar({ home, title, links, profileLink, children }) {
+export function TopBar({ home, title, links, sections, profileLink, children }) {
   const { me, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -72,7 +74,11 @@ export function TopBar({ home, title, links, profileLink, children }) {
       </div>
       <Drawer open={open} label="Menu" onClose={close}>
         <nav className="drawer-nav" aria-label="Main">
-          <NavLinks links={links} onClick={close} />
+          {sections ? (
+            <NavSections sections={sections} onClick={close} />
+          ) : (
+            <NavLinks links={links} onClick={close} />
+          )}
           {account}
         </nav>
       </Drawer>

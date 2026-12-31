@@ -1766,6 +1766,22 @@ details.card[open] > summary {
   flex: 1;
 }
 
+.nav-section {
+  display: grid;
+}
+
+.nav-section > p {
+  margin: 0;
+  color: var(--color-navy);
+  font-size: var(--text-small-size);
+  font-weight: 600;
+}
+
+.side-nav .nav-section > p {
+  padding: 0 var(--space-6) var(--space-2);
+  color: var(--color-mint);
+}
+
 .side-nav {
   display: none;
   flex: none;
@@ -1773,8 +1789,9 @@ details.card[open] > summary {
   position: sticky;
   top: var(--layout-top-bar-height);
   align-self: flex-start;
-  gap: var(--space-1);
+  gap: var(--space-6);
   width: 240px;
+  overflow-y: auto;
   height: calc(100dvh - var(--layout-top-bar-height));
   padding: var(--space-6) 0;
   background: var(--color-navy);

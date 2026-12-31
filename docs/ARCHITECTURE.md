@@ -110,7 +110,7 @@ focusda/
 | `/plan` | Account + List | Verified user |
 | `/account/manual` (same content as `/manual`) | Account | Verified user |
 | `/history`, `/history/{id}`, `/profile` | Account + List or Form | Verified; history list is premium |
-| `/admin/payments`, `/users`, `/analytics`, `/audit` | Admin + List | Admin with password changed; others see page not found |
+| `/admin/finance`, `/payments` (Financial analytics); `/analytics`, `/users` (User analytics); `/admins`, `/audit` (Admin control) | Admin + List | Admin with password changed; others see page not found |
 
 Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, Tabs, Dialog, Toast, Spinner, ProgressBar, ChartCard with Export, ChartOptions, FormulaBar. State uses React Context; the server is the source of truth. Colours: Navy #182040, Teal #4A7F78, Mint #8AD7CA, Gold #E7B755, Light #EFF4F3, Ink #1F2430, Line #C9D8D5, Success #2E7D5B, Error #B3392F. Font Inter. Breakpoints: under 640, 640 to 1023, 1024 and up. Touch targets at least 44 px.
 
@@ -137,6 +137,7 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | GET `/admin/payments`; POST `.../{id}/approve`, `.../{id}/reject` | reason on reject | updated request |
 | GET `/admin/users`; POST `.../{id}/suspend`, `.../{id}/reactivate`, `.../{id}/downgrade` |  | updated user |
 | GET `/admin/users/{id}` |  | analysis count, payments |
+| POST `/admin/admins` | name, email, initial password | new admin profile |
 | POST `/admin/tokens/grant` | user id, amount up to 200, reason | balance |
 | GET `/admin/analytics`, `/admin/audit-log` | analytics: period 7d, 30d or 12m | data |
 | POST `/contact` (public) | name, email, message | ok; the message is emailed to `CONTACT_EMAIL` and not stored |
@@ -283,6 +284,8 @@ Balance = plan allowance minus the net of ledger debits and refunds in the last 
 4. The backend checks the current password, requires a new one of at least 12 characters that differs from it, sets it through the Supabase admin API, clears the flag and audits it. The frontend then signs in again.
 5. TOTP is required next. Idle timeout is 480 minutes. Every admin action is audited.
 
+An admin can add another admin on `/admin/admins`. The new account follows steps 2 to 5, and creating it is audited and sends the admin welcome email. All admins have the same access. An admin can suspend another admin but not their own account, so at least one always keeps access.
+
 Each admin receives the initial password in person or by phone. Public sign-up never creates admins.
 
 ### 5.3 Email
@@ -318,12 +321,13 @@ Emails: verification, password reset (Supabase custom SMTP to Resend, port 465 o
 | 14, 15, 16 | Small under 100 rows, unbalanced under 20%; free text over 50 values; gaps between ranges show “Outside defined ranges” |
 | 17, 18 | Premium report saved after training; team picks the reference dataset for the 0.70 target |
 | 19 | Admins can reactivate a suspended account (Workspace and Admin Specification v1.0, section 16; replaces "No Unsuspend in v1") |
+| 19a | Admins can add admins in the admin area (owner request; moved from Phase 2) |
 | 20 | 40 and 300 tokens with the costs in 5.1 |
 | 21, 22, 23 | One initial admin password with forced change; TOTP required; team gives six emails |
 | 24, 25 | Resend Pro with SES fallback, domain owner Zohaib; lookups exact by default |
 | 28 | Phase 1 in 4 working days; Phase 2 after launch |
 
-**Phase 2 (not built now):** bubble, Marimekko, brackets and CAGR; text and date functions; email bounce webhook; admin management screen; any change to the premium time budget.
+**Phase 2 (not built now):** bubble, Marimekko, brackets and CAGR; text and date functions; email bounce webhook; any change to the premium time budget.
 
 **Inputs still needed.** These are values, not decisions. Code can start without them.
 

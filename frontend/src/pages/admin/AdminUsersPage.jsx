@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Person } from "../../components/admin/Person.jsx";
-import { USER_ACTIONS, UserActionDialog } from "../../components/admin/UserActionDialog.jsx";
+import { StatusButton } from "../../components/admin/StatusButton.jsx";
 import { UserDetail } from "../../components/admin/UserDetail.jsx";
 import { UserStatus } from "../../components/admin/UserStatus.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -12,9 +12,10 @@ import { StatCard } from "../../components/ui/StatCard.jsx";
 import { Field } from "../../components/ui/Field.jsx";
 import { SegmentedControl } from "../../components/ui/SegmentedControl.jsx";
 import { messages } from "../../content/site.js";
+import { useAccountAction } from "../../hooks/useAccountAction.jsx";
 import { useLoad } from "../../hooks/useApi.js";
-import { useToast } from "../../state/toasts.jsx";
 import { LoadedPage } from "../../templates/page/LoadedPage.jsx";
+import { ordinaryUsers } from "../../utils/accounts.js";
 import { formatDate } from "../../utils/format.js";
 
 const TILES = { all: "users", premium: "trend", suspended: "lock" };
@@ -29,8 +30,7 @@ function Users({ users, reload }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [openedId, setOpenedId] = useState(null);
-  const [action, setAction] = useState(null);
-  const showToast = useToast();
+  const [askAction, actionDialog] = useAccountAction(reload);
 
   const opened = users.find(({ id }) => id === openedId);
   const { matches } = FILTERS.find(({ value }) => value === filter);
@@ -44,12 +44,6 @@ function Users({ users, reload }) {
     ...option,
     count: users.filter(option.matches).length,
   }));
-
-  const finish = async (name) => {
-    await reload();
-    setAction(null);
-    showToast(USER_ACTIONS[name].done);
-  };
 
   const columns = [
     {
@@ -67,6 +61,11 @@ function Users({ users, reload }) {
       label: "Joined",
       render: ({ created_at: joined }) => formatDate(joined),
     },
+    {
+      key: "action",
+      label: "Action",
+      render: (user) => <StatusButton account={user} onAction={askAction} />,
+    },
   ];
 
   return (
@@ -78,7 +77,7 @@ function Users({ users, reload }) {
             <StatCard
               key={value}
               icon={TILES[value]}
-              label={value === "all" ? "All accounts" : label}
+              label={value === "all" ? "All users" : label}
               value={count}
             />
           ))}
@@ -126,16 +125,9 @@ function Users({ users, reload }) {
         wide
         onClose={() => setOpenedId(null)}
       >
-        {opened ? <UserDetail key={opened.id} user={opened} onAction={setAction} /> : null}
+        {opened ? <UserDetail key={opened.id} user={opened} onAction={askAction} /> : null}
       </Drawer>
-      {action && opened ? (
-        <UserActionDialog
-          user={opened}
-          name={action}
-          onDone={finish}
-          onClose={() => setAction(null)}
-        />
-      ) : null}
+      {actionDialog}
     </div>
   );
 }
@@ -146,11 +138,11 @@ export function AdminUsersPage() {
     <LoadedPage
       title="Users"
       icon="users"
-      text="Find and manage accounts."
+      text="Find, suspend and manage accounts."
       source={source}
       table
     >
-      {(users) => <Users users={users} reload={source.reload} />}
+      {(accounts) => <Users users={ordinaryUsers(accounts)} reload={source.reload} />}
     </LoadedPage>
   );
 }

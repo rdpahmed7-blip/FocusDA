@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, Request
 from app.core.auth import AuthenticatedUser, AuthRepository, ProfileRecord
 from app.core.errors import AppError
 from app.core.roles import require_admin
+from app.schemas.admin import AdminCreateRequest
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
 from app.services.admin import ANALYTICS_RANGE_DAYS, AdminRepository
-from app.services.notifications import send_payment_email
+from app.services.notifications import send_admin_welcome, send_payment_email
 from app.services.payments import (
     PaymentRepository,
     already_reviewed_error,
@@ -168,6 +169,14 @@ def suspend_user(
     user_id: UUID,
     admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
+    # Nobody can suspend themselves, so at least one admin always keeps access.
+    if user_id == admin.id:
+        raise AppError(
+            400,
+            "CANNOT_SUSPEND_SELF",
+            "You cannot suspend your own account.",
+            "Ask another admin to do it.",
+        )
     return _change_account(request, admin, user_id, {"status": "suspended"}, "user_suspended")
 
 
@@ -189,6 +198,31 @@ def downgrade_user(
     return _change_account(
         request, admin, user_id, {"plan": "free", "premium_until": None}, "user_downgraded"
     )
+
+
+@router.post("/admins", status_code=201)
+def create_admin(
+    request: Request,
+    body: AdminCreateRequest,
+    admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+) -> dict[str, Any]:
+    admin_repo: AdminRepository = request.app.state.admin_repo
+    created = admin_repo.create_admin(
+        email=body.email, name=body.name, password=body.initial_password
+    )
+    admin_repo.log_action(
+        admin_id=admin.id,
+        action="admin_created",
+        target_user=UUID(str(created["id"])),
+        details={},
+    )
+    send_admin_welcome(
+        request.app.state.outbox_service,
+        recipient=body.email,
+        user_id=str(created["id"]),
+        settings=request.app.state.settings,
+    )
+    return created
 
 
 @router.post("/tokens/grant")

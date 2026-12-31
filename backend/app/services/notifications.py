@@ -63,6 +63,25 @@ def send_payment_email(
     )
 
 
+def send_admin_welcome(
+    outbox_service: EmailOutboxService,
+    *,
+    recipient: str,
+    user_id: str,
+    settings: Settings,
+) -> None:
+    html_body, text_body = render_email_template(
+        "admin_welcome", {"site_url": settings.cors_origins_list[0].rstrip("/")}
+    )
+    outbox_service.send_templated(
+        template="admin_welcome",
+        recipient=recipient,
+        idempotency_key=f"admin_welcome:{user_id}",
+        html=html_body,
+        text=text_body,
+    )
+
+
 def retry_due_emails(
     outbox_service: EmailOutboxService,
     payment_repo: PaymentRepository,
