@@ -1,10 +1,6 @@
-import { Button } from "../../components/ui/Button.jsx";
 import { Icon } from "../../components/ui/Icon.jsx";
-import { site } from "../../content/site.js";
 
-const { motion } = site.states;
-
-/** Cards moving around the `children` in the centre. */
+/** Cards moving around the `children` in the centre; they wait while the mouse is over them. */
 export function OrbitStage({ items, children }) {
   return (
     <div className="orbit-stage">
@@ -23,15 +19,5 @@ export function OrbitStage({ items, children }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-/** Lets visitors stop the movement; its section needs `orbits-paused` meanwhile. */
-export function OrbitToggle({ paused, onChange }) {
-  return (
-    <Button variant="secondary" className="orbit-toggle" onClick={() => onChange(!paused)}>
-      <Icon name={paused ? "play" : "pause"} />
-      {paused ? motion.play : motion.pause}
-    </Button>
   );
 }

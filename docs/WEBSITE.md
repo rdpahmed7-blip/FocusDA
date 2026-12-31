@@ -120,7 +120,9 @@ logos.
 
  Header (all           Logo. About Product, Features, How It Works, Pricing,            Sticky, 72 px, max width
  pages)                Team, Manual. Right side: Log in (text) and Get started          1200 px. M5. Current page
-                       free (button).                                                   has a gold underline. Under
+                       free (button).                                                   has a gold underline. A 3 px
+                                                                                        teal line separates it from
+                                                                                        the page. Under
                                                                                         1024 px: menu button opens
                                                                                         a right-side drawer.
 
@@ -139,7 +141,7 @@ mobile.
  Code      Container              Design                                                      Hover or state effect
 
  C1        Hero                   Full width, soft Light-to-white gradient, two columns       None
-                                  (6 + 6).
+                                  (6 + 6). Home: Navy with a teal glow, title of 40 to 72 px.
 
  C2        Content band           White, 1200 px maximum; reading text 720 px                 None
                                   maximum.
@@ -224,13 +226,13 @@ Purpose: Explain the product in seconds and lead the visitor to Sign up.
                          What is FocusDA                                                Product screen
 
 
-                Benefit                                    Benefit                                       Benefit
-
-
-                Benefit                                    Benefit                                       Benefit
-
-
                     Step 1                                 Step 2                                        Step 3
+
+
+                Benefit                                    Benefit                                       Benefit
+
+
+                Benefit                                    Benefit                                       Benefit
 
 
                 Use case                                  Use case                                   Use case
@@ -249,22 +251,28 @@ Purpose: Explain the product in seconds and lead the visitor to Sign up.
 
 Section                  Content (use as written)                                           Container and effect
 
-Hero                     From Hindsight to Foresight.                                       C1. M1 on text; visual is a
+Hero                     From Hindsight to Foresight.                                       C1 on Navy, gold button. M1 on
+                                                                                            text; visual is the forecast
+                                                                                            chart of the log-in page, a
                          Your spreadsheet already knows. Just ask it.                       sample dashboard with M4,
                          Upload your data, see what happened and predict what’s             labelled “Example data”.
                          next, without writing code.
                          [Buttons] Get started free | See how it works
                          Note: Free plan available. CSV and Excel supported.
 
-Fact strip               No code needed | Up to 50,000 rows | Your uploaded file is         C2, four items in one row, 2
+Fact strip               No code needed | Up to 50,000 rows | Your uploaded file is         Navy, four ticked items in one row, 2
                          never stored | Free to start                                       x 2 on mobile. M2.
 
-What is                  A virtual data analyst in your browser. FocusDA turns a            C6 with product screen on
+What is                  A virtual data analyst in your browser. FocusDA turns a            C6 with the logo and six moving features on
 FocusDA                  labeled spreadsheet into a descriptive dashboard and a             the right. M2.
                          trained prediction model. It cleans the data and chooses the
                          model; you choose the questions.
 
-Why use it               Why teams choose clarity over guesswork                            C5, six cards. M2 then M3.
+Three steps              Three steps to an answer.                                          C2, three columns, each with its
+                         1 Upload your spreadsheet. 2 Explore what happened. 3              number and a picture of the
+                         Predict what’s next.                                               screen. M2, M4.
+
+Why use it               Why teams choose clarity over guesswork                            C3 with C5, six cards. M2 then M3.
                          No code, no queue: get answers yourself.
                          Clean data, clearly: every change is reported.
                          You stay in control: pick what to compare and predict.
@@ -280,11 +288,8 @@ Why use it               Why teams choose clarity over guesswork                
 
  Section                 Content (use as written)                                                 Container and effect
 
- Three steps             Three steps to an answer.                                                C3 with three C4 cards
-                         1 Upload your spreadsheet. 2 Explore what happened. 3                    joined by a line. M2.
-                         Predict what’s next.
-
- Use cases               Built for everyday decisions.                                            C2, three C4 cards. M2, M3.
+ Use cases               Built for everyday decisions.                                            C2, three cards that show the
+                                                                                                  question in large type. M2, M3.
                          Sales: what drives revenue?
                          Customers: who is likely to return?
                          Operations: which orders may be delayed?

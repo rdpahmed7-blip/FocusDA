@@ -107,9 +107,9 @@
     "steps": {
       "title": "Three steps to an answer.",
       "items": [
-        { "icon": "upload", "title": "Upload your spreadsheet." },
-        { "icon": "chart", "title": "Explore what happened." },
-        { "icon": "trend", "title": "Predict what’s next." }
+        { "title": "Upload your spreadsheet.", "visual": "upload" },
+        { "title": "Explore what happened.", "visual": "chart" },
+        { "title": "Predict what’s next.", "visual": "prediction" }
       ]
     },
     "use_cases": {
@@ -692,7 +692,6 @@
   "states": {
     "loading": "Loading FocusDA…",
     "error": "Something went wrong. Check your connection and try again.",
-    "retry": "Try again",
-    "motion": { "pause": "Pause motion", "play": "Play motion" }
+    "retry": "Try again"
   }
 }
