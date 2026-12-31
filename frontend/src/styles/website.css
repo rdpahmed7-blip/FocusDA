@@ -304,6 +304,7 @@
   max-width: var(--layout-form-width);
   padding: var(--space-6);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
 }
@@ -314,7 +315,7 @@
 
 .form-card-secure {
   --rise: 24px;
-  border: 0;
+  border-width: 4px 0 0;
   box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
   text-align: center;
   animation: fade-up 500ms var(--ease-out);
@@ -486,6 +487,7 @@
 .plan-card-premium,
 .plan-card-premium:hover {
   border: 2px solid var(--color-gold);
+  border-top: var(--card-edge);
 }
 
 .plan-badge {
@@ -668,6 +670,7 @@
   margin: var(--space-6) 0;
   padding: var(--space-8) var(--space-6);
   border: 1px solid color-mix(in srgb, var(--color-white) 18%, transparent);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--color-white) 8%, transparent);
   box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
@@ -716,6 +719,7 @@
   min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
   color: var(--color-ink);
@@ -1136,7 +1140,7 @@
 }
 
 .team-grid .flip-face-back {
-  border-color: var(--color-navy);
+  border-color: var(--color-teal) var(--color-navy) var(--color-navy);
   background: var(--color-navy);
   color: var(--color-white);
 }
@@ -1298,6 +1302,7 @@
 .manual-card {
   padding: var(--space-6) var(--space-4);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--color-white);
   box-shadow: 0 8px 32px color-mix(in srgb, var(--color-navy) 6%, transparent);
@@ -1359,7 +1364,7 @@
 .manual-definitions li {
   padding: var(--space-4);
   border: 1px solid var(--color-line);
-  border-top: 3px solid var(--color-teal);
+  border-top: var(--card-edge);
   border-radius: var(--radius-control);
 }
 
@@ -1411,6 +1416,7 @@
   gap: var(--space-1);
   padding: var(--space-4);
   border: 1px solid var(--color-line);
+  border-top: var(--card-edge);
   border-radius: var(--radius-card);
   color: var(--color-navy);
   font-size: var(--text-small-size);
