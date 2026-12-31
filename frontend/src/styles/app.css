@@ -2078,15 +2078,30 @@ details.card[open] > summary {
   }
 }
 
-/* The sidebar leaves too little room for five tiles on smaller desktops. */
-@media (min-width: 1200px) {
+@media (min-width: 640px) {
   .stat-grid-five {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .data-table-stacked .person {
+    min-width: 200px;
   }
 }
 
-@media (min-width: 640px) {
-  .data-table-stacked .person {
-    min-width: 200px;
+/* The sidebar leaves too little room for five tiles on smaller desktops, so revenue gets its own row. */
+@media (max-width: 1199px) {
+  .stat-grid-five > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A tile grows with its number, so a large amount stays on one line. */
+@media (min-width: 1200px) {
+  .stat-grid-five {
+    grid-template-columns: repeat(5, minmax(min-content, 1fr));
+  }
+
+  .stat-grid-five .stat-value {
+    white-space: nowrap;
   }
 }
