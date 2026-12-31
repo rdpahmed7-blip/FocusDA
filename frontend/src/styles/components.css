@@ -526,6 +526,8 @@ form > .spinner-wrap {
 /* Cards */
 :root {
   --card-edge: 4px solid var(--color-teal);
+  --card-shadow: 0 4px 16px color-mix(in srgb, var(--color-navy) 12%, transparent);
+  --card-shadow-raised: 0 12px 32px color-mix(in srgb, var(--color-navy) 20%, transparent);
 }
 
 .feature-card {
@@ -542,20 +544,21 @@ form > .spinner-wrap {
     transform 200ms,
     box-shadow 200ms,
     border-color 200ms;
+  box-shadow: var(--card-shadow);
 }
 
 .feature-card:focus-visible,
 .feature-card:focus-within {
   transform: translateY(-4px);
   border-color: var(--color-teal);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+  box-shadow: var(--card-shadow-raised);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .feature-card:hover {
     transform: translateY(-4px);
     border-color: var(--color-teal);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-navy) 12%, transparent);
+    box-shadow: var(--card-shadow-raised);
   }
 }
 
@@ -594,6 +597,7 @@ form > .spinner-wrap {
   background: var(--color-white);
   text-align: center;
   backface-visibility: hidden;
+  box-shadow: var(--card-shadow);
 }
 
 /* Hidden while turned away so that screen readers do not read the back of a closed card. */
