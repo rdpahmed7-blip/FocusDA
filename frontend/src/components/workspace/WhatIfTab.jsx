@@ -74,11 +74,15 @@ function Comparison({ predictions, analysis, unit }) {
   );
 }
 
-export function WhatIfTab({ analysis, unit }) {
+export function WhatIfTab({ analysis, unit, onPredicted }) {
   const { id, columns, inputs } = analysis;
   const [scenarios, setScenarios] = useState(() => Array(MIN_SCENARIOS).fill(emptyInputs(inputs)));
   const [formula, setFormula] = useState({ target: inputs[0], text: "" });
-  const { running, paused, error, result, send, retry } = usePrediction(id, "predict/what-if");
+  const { running, paused, error, result, send, retry } = usePrediction(
+    id,
+    "predict/what-if",
+    onPredicted
+  );
   const expression = formula.text.trim();
   const computed = expression ? formula.target : undefined;
 

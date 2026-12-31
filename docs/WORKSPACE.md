@@ -396,6 +396,9 @@ Purpose: Use the model before it expires.
  What-if                Scenario A, Scenario B, + Add scenario. [Compare] B is Rs.              Side by side cards; bars use
                         35,500 higher (+7.4%).                                                  A4. Stacked on mobile.
 
+ Next                   [Button] Go to dashboard, beside the page title once a prediction       Fades in.
+                        has been made.
+
  Missing                Your file is missing: discount.                                         Red banner.
  columns
 

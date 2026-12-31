@@ -20,8 +20,12 @@ function batchTable(csv, { label, task }, unit) {
   return { rows, columns: headers.map((key) => ({ key, label: key, ...special[key] })) };
 }
 
-export function BatchTab({ analysis, unit }) {
-  const { running, paused, error, result, send, retry } = usePrediction(analysis.id, "predict/batch");
+export function BatchTab({ analysis, unit, onPredicted }) {
+  const { running, paused, error, result, send, retry } = usePrediction(
+    analysis.id,
+    "predict/batch",
+    onPredicted
+  );
   const [file, setFile] = useState(null);
   const table = useMemo(
     () => (result === null ? null : batchTable(result, analysis, unit)),

@@ -7,10 +7,14 @@ import { PredictionInputs } from "./PredictionInputs.jsx";
 import { PredictionResult } from "./PredictionResult.jsx";
 import { PredictionWait } from "./PredictionWait.jsx";
 
-export function SingleTab({ analysis, unit }) {
+export function SingleTab({ analysis, unit, onPredicted }) {
   const { columns, inputs, label } = analysis;
   const [values, setValues] = useState(() => emptyInputs(inputs));
-  const { running, paused, error, result, send, retry } = usePrediction(analysis.id, "predict");
+  const { running, paused, error, result, send, retry } = usePrediction(
+    analysis.id,
+    "predict",
+    onPredicted
+  );
 
   const handleSubmit = (event) => {
     event.preventDefault();
