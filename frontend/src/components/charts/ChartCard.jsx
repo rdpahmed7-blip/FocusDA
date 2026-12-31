@@ -1,22 +1,17 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "../ui/Button.jsx";
 import { DataTable } from "../ui/DataTable.jsx";
 import { Dialog } from "../ui/Dialog.jsx";
 import { ExportButtons } from "./ExportButtons.jsx";
 import { chartSummary, chartTable } from "./chartText.js";
-
-const Plot = lazy(() => import("./Plot.jsx"));
+import { ZoomablePlot } from "./ZoomablePlot.jsx";
 
 /** W5: one chart with its title, export buttons, text summary and data table. */
 export function ChartCard({ spec, badge, canExport = true, children }) {
   const [fullScreen, setFullScreen] = useState(false);
   const summary = useMemo(() => chartSummary(spec), [spec]);
   const data = useMemo(() => chartTable(spec), [spec]);
-  const plot = (
-    <Suspense fallback={<div className="skeleton plot" />}>
-      <Plot spec={spec} summary={summary} />
-    </Suspense>
-  );
+  const plot = <ZoomablePlot spec={spec} summary={summary} />;
 
   return (
     <section className="card chart-card">

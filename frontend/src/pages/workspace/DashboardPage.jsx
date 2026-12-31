@@ -36,12 +36,13 @@ function newView(columns, selected) {
   return {
     columns: selected,
     type: null,
-    options: { format: valueFormat(measure?.unit) },
+    options: { format: valueFormat(measure?.unit), labels: true },
   };
 }
 
 function savedView({ columns, chart_options: saved }) {
-  return saved?.columns ? saved : newView(columns, firstSelection(columns));
+  if (!saved?.columns) return newView(columns, firstSelection(columns));
+  return { ...saved, options: { labels: true, ...saved.options } };
 }
 
 /** The views of an analysis, kept while the page is open, and the one on screen. */

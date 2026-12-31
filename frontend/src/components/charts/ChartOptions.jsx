@@ -7,7 +7,6 @@ import { capital } from "./chartText.js";
 const { options: choices } = chartConfig;
 const COLOR_NAMES = ["Teal", "Navy", "Gold", "Mint", "Blue", "Copper"];
 const SORT_NAMES = { desc: "Highest first", asc: "Lowest first" };
-const LABELLED = new Set(["bar", "column", "waterfall", "donut", "histogram", "line", "area"]);
 const SORTED = new Set(["bar", "column", "waterfall", "donut"]);
 
 function toOptions(values, names = {}) {
@@ -30,7 +29,7 @@ function controlsFor(spec, hasDate) {
       ["palette", "Palette", toOptions(tokens.chartColors.map((_, index) => index), COLOR_NAMES)],
     ].filter(Boolean),
     toggles: [
-      (LABELLED.has(type) || isStacked(type)) && ["labels", "Show labels"],
+      ["labels", "Show labels"],
       ["stacked_bar", "stacked_column"].includes(type) && ["totals", "Show totals"],
       type === "scatter" && ["trendline", "Show trend line"],
     ].filter(Boolean),

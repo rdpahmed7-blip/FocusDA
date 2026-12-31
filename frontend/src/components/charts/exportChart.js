@@ -5,18 +5,24 @@ import { buildFigure } from "./chartFigure.js";
 
 const SIZE = { width: 1200, height: 700 };
 const TITLE_SPACE = 80;
+const LEGEND_SPACE = 48;
 
+/** A file has no pop-up values, so it always carries its labels. */
 function withTitle(spec) {
-  const { data, layout } = buildFigure(spec);
+  const labelled = { ...spec, options: { ...spec.options, labels: true } };
+  const { data, layout } = buildFigure(labelled, SIZE.width);
+  const legendOnTop = layout.showlegend && spec.options.legend_position === "top";
   const { h2, fontFamily } = tokens.typography;
   return {
     data,
     layout: {
       ...layout,
-      margin: { ...layout.margin, t: TITLE_SPACE },
+      margin: { ...layout.margin, t: TITLE_SPACE + (legendOnTop ? LEGEND_SPACE : 0) },
       title: {
         text: spec.title,
         x: 0.04,
+        y: 0.96,
+        yanchor: "top",
         font: { family: fontFamily, size: parseInt(h2.size, 10), color: tokens.colors.navy },
       },
     },
