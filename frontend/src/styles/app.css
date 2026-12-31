@@ -1160,6 +1160,21 @@ fieldset.card legend + * {
   transform: translateY(-2px);
 }
 
+.attribute-extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.attribute-extras .card {
+  padding: var(--space-3) var(--space-4);
+}
+
+.attribute-extras .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .attribute-list + .date-grouping {
   margin-top: var(--space-4);
 }
@@ -1240,30 +1255,48 @@ fieldset.card legend + * {
   margin: 0;
 }
 
-.chart-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.chart-head > :first-child {
-  flex: 1 1 200px;
-}
-
 :root {
   --plot-height: 400px;
 }
 
 .plot-frame {
   height: var(--plot-height);
-  overflow: auto;
+  overflow: hidden;
 }
 
-/* Without a zoom, as in a loading placeholder, it has its plain size. */
+.plot-frame-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.plot-frame-zoomed:active {
+  cursor: grabbing;
+}
+
+/* Plotly sets its own cursor on the layer that covers the chart. */
+.plot-frame-zoomed .plot-drawing * {
+  cursor: inherit;
+}
+
 .plot {
-  width: calc(100% * var(--zoom, 1));
-  height: calc(var(--plot-height) * var(--zoom, 1));
+  width: calc(100% * var(--zoom));
+  height: calc(100% * var(--zoom));
+}
+
+.plot-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.plot-tools h2 {
+  flex: 1 1 auto;
+}
+
+.plot-tools .axis-slots {
+  flex: 1 1 230px;
 }
 
 .plot-drawing {
@@ -1274,9 +1307,8 @@ fieldset.card legend + * {
 .zoom-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-1);
-  margin-bottom: var(--space-2);
+  margin-left: auto;
 }
 
 .zoom-bar span {
@@ -2159,8 +2191,8 @@ details.card[open] > summary {
 
   .attribute-panel {
     display: block;
-    align-self: start;
     padding: var(--space-4);
+    overflow-y: auto;
     border-radius: var(--radius-card);
     background: var(--color-light);
   }
@@ -2173,8 +2205,74 @@ details.card[open] > summary {
     display: none;
   }
 
+  /* The dashboard takes what the bars above it leave, so that the whole chart is in view. */
+  .app-content:has(.dashboard) {
+    padding-top: 0;
+    padding-bottom: var(--space-4);
+  }
+
+  .app-content:has(.dashboard) .app-page-head {
+    margin-bottom: var(--space-3);
+  }
+
   .dashboard {
-    grid-template-columns: var(--layout-attribute-panel-width) minmax(0, 1fr);
+    --above-dashboard: 247px;
+    grid-template-columns: calc(var(--layout-attribute-panel-width) + var(--space-12)) minmax(0, 1fr);
+    height: max(380px, calc(100dvh - var(--above-dashboard) - var(--space-4)));
+  }
+
+  .dashboard > * {
+    min-height: 0;
+  }
+
+  .dashboard-main {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .chart-actions .btn {
+    padding: 0 var(--space-3);
+  }
+
+  .dashboard-main > .chart-actions {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+
+  .dashboard-main > .tabs {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .dashboard-main > [role="tabpanel"] {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-main .stack {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .dashboard-main .stack > .card {
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .dashboard .chart-card {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .dashboard .chart-card > .zoomable {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .dashboard .chart-card > .zoomable > .plot-frame {
+    height: auto;
   }
 
   .plan-row {

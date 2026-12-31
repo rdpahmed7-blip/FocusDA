@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChartCard } from "../../components/charts/ChartCard.jsx";
+import { ChartData } from "../../components/charts/ChartData.jsx";
 import { ChartOptions } from "../../components/charts/ChartOptions.jsx";
 import { valueFormat } from "../../components/charts/chartSpec.js";
 import { chartFullName, chartTypeName } from "../../components/charts/chartText.js";
@@ -147,19 +148,32 @@ function DashboardStep() {
   };
 
   const panel = (
-    <AttributePanel
-      columns={columns}
-      selected={view.columns}
-      onToggle={toggle}
-      granularity={hasDate ? (view.options.granularity ?? DEFAULT_GRANULARITY) : null}
-      onGroup={(granularity) => setOptions({ granularity })}
-    />
+    <>
+      <AttributePanel
+        columns={columns}
+        selected={view.columns}
+        onToggle={toggle}
+        granularity={hasDate ? (view.options.granularity ?? DEFAULT_GRANULARITY) : null}
+        onGroup={(granularity) => setOptions({ granularity })}
+      />
+      {chart ? (
+        <div className="attribute-extras">
+          <ChartOptions
+            spec={chart.spec}
+            options={{ ...chart.spec.options, ...view.options }}
+            hasDate={hasDate}
+            onChange={setOptions}
+          />
+          <ChartData spec={chart.spec} className="card" />
+        </div>
+      ) : null}
+    </>
   );
   const slots = <AxisSlots axes={axesOf(view.columns, typeOf)} onDrop={drop} />;
 
   return (
     <div className="dashboard">
-      <aside className="attribute-panel" aria-label="Attributes">
+      <aside className="attribute-panel" aria-label="Attributes and options">
         <h2>Attributes</h2>
         {panel}
       </aside>
@@ -167,10 +181,10 @@ function DashboardStep() {
         <div className="attribute-toggle">
           <Button variant="secondary" onClick={() => setPanelOpen(true)}>
             <Icon name="sliders" />
-            Attributes
+            Attributes and options
           </Button>
         </div>
-        <Drawer open={panelOpen} label="Attributes" side="left" onClose={() => setPanelOpen(false)}>
+        <Drawer open={panelOpen} label="Attributes and options" side="left" onClose={() => setPanelOpen(false)}>
           {panel}
         </Drawer>
         <ChartActions
@@ -187,33 +201,18 @@ function DashboardStep() {
           <div className="stack">
             <ErrorBanner error={error} />
             {chart ? (
-              <>
-                <ChartCard
-                  spec={chart.spec}
-                  badge={<RecommendedBadge chart={chart} />}
-                  canExport={false}
-                >
-                  {slots}
-                </ChartCard>
-                <ChartOptions
-                  spec={chart.spec}
-                  options={{ ...chart.spec.options, ...view.options }}
-                  hasDate={hasDate}
-                  onChange={setOptions}
-                />
-              </>
+              <ChartCard spec={chart.spec} badge={<RecommendedBadge chart={chart} />} plain>
+                {slots}
+              </ChartCard>
             ) : (
               <section className="card">
                 {slots}
                 {view.columns.length === 0 ? (
                   <p className="canvas-empty">{messages.empty_states.dashboard}</p>
                 ) : null}
-                {loading ? <div className="skeleton plot" /> : null}
+                {loading ? <div className="skeleton plot-frame" /> : null}
               </section>
             )}
-            <div>
-              <ButtonLink to="/workspace/predict">Continue to prediction</ButtonLink>
-            </div>
           </div>
         </Tabs>
       </div>
@@ -223,7 +222,11 @@ function DashboardStep() {
 
 export function DashboardPage() {
   return (
-    <StepTemplate title="Dashboard" needs="hasData">
+    <StepTemplate
+      title="Dashboard"
+      needs="hasData"
+      actions={<ButtonLink to="/workspace/predict">Continue to prediction</ButtonLink>}
+    >
       <DashboardStep />
     </StepTemplate>
   );

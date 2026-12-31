@@ -13,13 +13,17 @@ const LEGENDS = {
 };
 // Drawing every point of a large file as SVG would freeze the browser.
 const MAX_POINTS = 5000;
-const TITLE_GAP = 16;
+const TITLE_GAP = 8;
+// Below this width a donut has no room for labels of one or two lines.
+const NARROW_WIDTH = 500;
 const POINT_SIZE = 8;
 const LABEL_FONT = { size: 12 };
 const MIN_LABEL_SIZE = 10;
 const LABEL_LETTER_WIDTH = 7;
 const LABEL_GAP = 8;
 const AXIS_SPACE = 100;
+const LABEL_ROW_HEIGHT = 12;
+const ROWS_MARGIN = 80;
 const BAR_GAP = 0.35;
 // Labels under values this close to zero would cover the axis.
 const LOW_VALUE_SHARE = 0.15;
@@ -91,6 +95,17 @@ function labelledPoints(spec, values, texts, width) {
     index % step === 0 &&
     marked.every((mark) => Math.abs(index - mark) >= step);
   return all.filter((index) => marked.includes(index) || spread(index));
+}
+
+/**
+ * Labels beside lying bars. In rows thinner than the text they would cover the next bars, so only
+ * the longest bar keeps its label there.
+ */
+function rowLabels(spec, values, height) {
+  const texts = values.map(valueFormatter(spec));
+  if (values.length <= (height - ROWS_MARGIN) / LABEL_ROW_HEIGHT) return texts;
+  const longest = values.indexOf(Math.max(...values));
+  return texts.map((text, index) => (index === longest ? text : ""));
 }
 
 /** Below a dip and above everything else, so that the line does not cross its labels. */
@@ -250,7 +265,9 @@ function donut(spec, width) {
       direction: "clockwise",
       text: labelTexts(spec, values, width),
       customdata: values.map(valueFormatter(spec)),
-      textinfo: spec.options.labels ? "label+text+percent" : "label+percent",
+      texttemplate: spec.options.labels
+        ? `%{label}<br>%{text}${width < NARROW_WIDTH ? "<br>%{percent}" : " (%{percent})"}`
+        : "%{label}<br>%{percent}",
       textposition: "outside",
       hovertemplate: "%{label}: %{customdata} (%{percent})<extra></extra>",
       marker: {
@@ -273,6 +290,9 @@ function waterfall(spec, width) {
   return [
     bars(spec, [...labels, "Total"], [...values, sum(values)], width, {
       base: [...base, 0],
+      // Steps can be flatter than the text.
+      textposition: spec.options.labels ? "outside" : "none",
+      cliponaxis: false,
       marker: {
         color: [
           ...values.map((value) => (value < 0 ? DECREASE_COLOR : seriesColor(spec, 0))),
@@ -323,9 +343,17 @@ function stackedBars(spec, width) {
   ];
 }
 
-function plainBars(spec, width) {
+function plainBars(spec, width, height) {
   return spec.traces.map(({ labels, values, x = labels, y = values }) =>
-    bars(spec, x, y, width, HORIZONTAL.has(spec.type) && spec.options.labels ? BESIDE_BAR : {})
+    bars(
+      spec,
+      x,
+      y,
+      width,
+      HORIZONTAL.has(spec.type) && spec.options.labels
+        ? { ...BESIDE_BAR, text: rowLabels(spec, y, height) }
+        : {}
+    )
   );
 }
 
@@ -342,9 +370,9 @@ const BUILDERS = {
   stacked_column_100: stackedBars,
 };
 
-/** Turn the backend chart specification into Plotly data and layout for a chart of this width. */
-export function buildFigure(spec, width) {
-  const data = (BUILDERS[spec.type] ?? plainBars)(spec, width);
+/** Turn the backend chart specification into Plotly data and layout for a chart of this size. */
+export function buildFigure(spec, width, height) {
+  const data = (BUILDERS[spec.type] ?? plainBars)(spec, width, height);
   const horizontal = HORIZONTAL.has(spec.type);
   const showLegend =
     spec.options.legend_position !== "none" &&
@@ -366,13 +394,14 @@ export function buildFigure(spec, width) {
     ticksuffix: suffix,
     tickformat: ",~f",
     rangemode: "tozero",
+    ...(horizontal ? { nticks: 5 } : {}),
   };
   const groupAxis = {
     ...axis,
     showgrid: false,
     type: "category",
     nticks: 12,
-    ...(horizontal ? { autorange: "reversed" } : {}),
+    ...(horizontal ? { autorange: "reversed", tickfont: LABEL_FONT } : {}),
   };
   const numberAxis = { ...axis, tickformat: ",~f" };
 
@@ -396,9 +425,9 @@ export function buildFigure(spec, width) {
       font: { family: typography.fontFamily, size: 14, color: colors.ink },
       paper_bgcolor: colors.white,
       plot_bgcolor: colors.white,
-      margin: { t: 32, r: 24 + labelLetters * LABEL_LETTER_WIDTH, b: 48, l: 48 },
+      margin: { t: 20, r: 24 + labelLetters * LABEL_LETTER_WIDTH, b: 48, l: 48 },
       showlegend: showLegend,
-      legend: { ...LEGENDS[spec.options.legend_position], traceorder: "normal" },
+      legend: { ...LEGENDS[spec.options.legend_position], traceorder: "normal", font: LABEL_FONT },
       hoverlabel: { bgcolor: colors.navy, font: { color: colors.white } },
       xaxis: { ...axes[0], title: titleOf(xTitle, valueOnX) },
       yaxis: { ...axes[1], title: titleOf(yTitle, !valueOnX) },

@@ -23,8 +23,9 @@ In our shop, choosing region and revenue shows which region sells the most.
 
 - **Change chart** lists the other chart types that suit your data.
 - **Group dates by**, under the attributes, shows a date by day, month or year.
-- **Chart options** lets you sort, change colours and hide the labels.
-- **+** and **−** above the chart make it larger or smaller. Scroll to see the rest of a large chart.
+- **Chart options**, under the attributes, lets you sort, change colours and hide the labels.
+- **+** and **−** above the chart make it larger or smaller. Drag a large chart to see the rest.
+- **View data as a table**, under the attributes, shows the numbers behind the chart.
 - **New view** opens another tab, so you can keep several charts while you work.
 
 ## Save a chart to your computer

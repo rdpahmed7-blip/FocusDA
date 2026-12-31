@@ -39,10 +39,11 @@ function StepContent({ needs, expired, children }) {
   return <div key={analysis.analysis?.id}>{children}</div>;
 }
 
-/** One workspace step: its title, and its content once the step before is finished. */
-export function StepTemplate({ title, needs, expired = EXPIRED_ANALYSIS, children }) {
+/** One workspace step: its title, and its content and `actions` once the step before is finished. */
+export function StepTemplate({ title, needs, expired = EXPIRED_ANALYSIS, actions, children }) {
+  const { [needs]: isReady } = useActiveAnalysis();
   return (
-    <AppPage title={title}>
+    <AppPage title={title} actions={isReady ? actions : null}>
       <StepContent needs={needs} expired={expired}>
         {children}
       </StepContent>

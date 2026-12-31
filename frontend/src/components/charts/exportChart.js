@@ -10,7 +10,7 @@ const LEGEND_SPACE = 48;
 /** A file has no pop-up values, so it always carries its labels. */
 function withTitle(spec) {
   const labelled = { ...spec, options: { ...spec.options, labels: true } };
-  const { data, layout } = buildFigure(labelled, SIZE.width);
+  const { data, layout } = buildFigure(labelled, SIZE.width, SIZE.height);
   const legendOnTop = layout.showlegend && spec.options.legend_position === "top";
   const { h2, fontFamily } = tokens.typography;
   return {
