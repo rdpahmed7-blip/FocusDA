@@ -25,6 +25,7 @@
     "rolling_window_hours": 24,
     "token_warning_ratio": 0.2,
     "admin_token_grant_max": 200,
+    "payment_amount_max": 9999999999,
     "payment_duration_days": 30,
     "max_upload_mb": 10,
     "max_rows": 50000,
@@ -45,6 +46,8 @@
     "admin_password_min_length": 12,
     "admin_idle_timeout_minutes": 480,
     "lookup_max_rows": 50000,
+    "max_lookup_tables": 5,
+    "max_queued_trainings": 4,
     "formula_max_length": 500,
     "formula_max_nesting_levels": 20,
     "formula_max_calls": 200,
@@ -53,6 +56,14 @@
     "email_retry_minutes": [1, 5, 15]
   },
   "rate_limits": {
+    "read": {
+      "max_requests": 120,
+      "window_seconds": 60
+    },
+    "cleanup_wrong_secret": {
+      "max_requests": 10,
+      "window_seconds": 900
+    },
     "password_change": {
       "max_requests": 10,
       "window_seconds": 900

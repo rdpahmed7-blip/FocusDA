@@ -1,13 +1,17 @@
 import io
+import re
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from app.core.errors import AppError
 from app.services.plans import get_limits, load_messages
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
+_QUOTED_VALUE = re.compile(rb'(?:^|(?<=[,\r\n]))"(?:[^"]|"")*+"')
+_NOT_A_MARK = bytes(set(range(256)) - set(b",\r\n"))
 
 
 def _trim_and_validate_headers(df: pd.DataFrame) -> pd.DataFrame:
@@ -58,6 +62,40 @@ def _too_many_rows_error(row_count: str, max_rows: int) -> AppError:
     )
 
 
+def _too_many_columns_error(column_count: int, max_columns: int) -> AppError:
+    spec = load_messages()["file_errors"]["TOO_MANY_COLUMNS"]
+    return AppError(
+        400,
+        "TOO_MANY_COLUMNS",
+        spec["message"].format(column_count=f"{column_count:,}", limit_columns=f"{max_columns:,}"),
+        spec["fix"],
+    )
+
+
+def widest_row(content: bytes) -> int:
+    """Count the values in the longest CSV row, ignoring commas and line breaks inside quotes."""
+    if b'"' in content:
+        content = _QUOTED_VALUE.sub(b"", content)
+    marks = np.frombuffer(content.translate(None, _NOT_A_MARK), np.uint8)
+    line_ends = np.flatnonzero(marks != ord(","))
+    return int(np.diff(np.concatenate(([-1], line_ends, [len(marks)]))).max())
+
+
+def _read_csv(content: bytes, max_columns: int) -> pd.DataFrame:
+    # pandas builds every column before it can be counted, which takes minutes for a wide file.
+    column_count = widest_row(content)
+    if column_count > max_columns:
+        raise _too_many_columns_error(column_count, max_columns)
+    try:
+        df = pd.read_csv(io.BytesIO(content), encoding="utf-8", low_memory=False)
+    except UnicodeDecodeError:
+        df = pd.read_csv(io.BytesIO(content), encoding="cp1252", low_memory=False)
+    # pandas turns the extra values of longer rows into an index and shifts the other columns.
+    if len(df) and not isinstance(df.index, pd.RangeIndex):
+        raise ValueError("Some rows have more values than the header has names.")
+    return df
+
+
 def _read_xlsx(buffer: io.BytesIO, max_rows: int) -> pd.DataFrame:
     """Read a workbook without letting a small file unpack into endless work."""
     with zipfile.ZipFile(buffer) as archive:
@@ -93,16 +131,12 @@ def load_dataframe(
         spec = messages["NO_USABLE_COLUMNS"]
         raise AppError(400, "NO_USABLE_COLUMNS", spec["message"], spec["fix"])
 
-    buffer = io.BytesIO(content)
+    max_columns = int(get_limits()["max_columns"])
     try:
         if ext == ".csv":
-            try:
-                df = pd.read_csv(buffer, encoding="utf-8", low_memory=False)
-            except UnicodeDecodeError:
-                buffer.seek(0)
-                df = pd.read_csv(buffer, encoding="cp1252", low_memory=False)
+            df = _read_csv(content, max_columns)
         else:
-            df = _read_xlsx(buffer, max_rows)
+            df = _read_xlsx(io.BytesIO(content), max_rows)
     except AppError:
         raise
     except Exception as exc:
@@ -113,17 +147,8 @@ def load_dataframe(
         spec = messages["NO_USABLE_COLUMNS"]
         raise AppError(400, "NO_USABLE_COLUMNS", spec["message"], spec["fix"])
 
-    max_columns = int(get_limits()["max_columns"])
     if len(df.columns) > max_columns:
-        spec = messages["TOO_MANY_COLUMNS"]
-        raise AppError(
-            400,
-            "TOO_MANY_COLUMNS",
-            spec["message"].format(
-                column_count=f"{len(df.columns):,}", limit_columns=f"{max_columns:,}"
-            ),
-            spec["fix"],
-        )
+        raise _too_many_columns_error(len(df.columns), max_columns)
 
     df = _trim_and_validate_headers(df)
 

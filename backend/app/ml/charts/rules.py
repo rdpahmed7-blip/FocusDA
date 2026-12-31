@@ -19,6 +19,8 @@ def resolve_chart_rule(
     """Return (rule_name, recommended_type, allowed_types) for the selected columns."""
     if not columns or len(columns) > 2:
         raise ValueError("Select 1 or 2 columns for a chart.")
+    if len(set(columns)) != len(columns):
+        raise ValueError("Select two different columns for a chart.")
 
     cfg = load_chart_config()
     rules = cfg["rules"]

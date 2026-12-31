@@ -29,7 +29,11 @@ from tests.conftest import TEST_ENV
 from tests.test_contact import MESSAGE, RecordingProvider, make_client
 from tests.test_phase8_api import _build_client, _seed_analysis
 
-PRODUCTION = {**TEST_ENV, "EMAIL_PROVIDER": "resend"}
+PRODUCTION = {
+    **TEST_ENV,
+    "EMAIL_PROVIDER": "resend",
+    "APP_CORS_ORIGINS": "https://focusda.example",
+}
 AUTH = {"Authorization": "Bearer t"}
 KEYED = {**AUTH, "Idempotency-Key": "same-key"}
 CSV = b"region,spend\n" + b"".join(b"North,%d\n" % number for number in range(80))
@@ -279,7 +283,7 @@ def test_all_formulas_share_one_time_limit(monkeypatch: pytest.MonkeyPatch) -> N
         predict_what_if(
             pipeline=None,
             scenarios=[{}],
-            input_cols=[],
+            input_cols=[f"f{number}" for number in range(20)],
             column_types={},
             formulas={f"f{number}": "=1+1" for number in range(20)},
         )

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { makeIdempotencyKey } from "../../api/client.js";
 import { messages, plansConfig } from "../../content/site.js";
 import { useApi } from "../../hooks/useApi.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.jsx";
@@ -45,11 +46,14 @@ export function UserActionDialog({ user, name, onDone, onClose }) {
   const request = useApi();
   const { copy, tone } = USER_ACTIONS[name];
   const [grant, setGrant] = useState({ amount: "", reason: "" });
+  // One key per open dialog: a second try after a lost answer must not grant twice.
+  const [grantKey] = useState(() => makeIdempotencyKey("grant"));
 
   const confirm = async () => {
     if (name === "grant") {
       await request("/admin/tokens/grant", {
         method: "POST",
+        headers: { "Idempotency-Key": grantKey },
         body: { user_id: user.id, amount: Number(grant.amount), reason: grant.reason },
       });
     } else {

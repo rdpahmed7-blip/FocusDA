@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import Depends, Request
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.errors import AppError
 from app.core.password_guard import require_password_changed
+from app.core.rate_limit import enforce_rate_limit
 from app.services.plans import load_messages
 
 
@@ -28,6 +30,24 @@ def require_verified_user(
     return require_password_changed(user)
 
 
+def limit_reads(
+    request: Request,
+    user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
+) -> None:
+    enforce_rate_limit(request, "read", str(user.id))
+
+
+def _signed_in_at(claims: dict[str, Any]) -> float | None:
+    """Return the time of the login; `iat` is no use, as every token renewal moves it."""
+    methods = claims.get("amr")
+    times = [
+        entry["timestamp"]
+        for entry in (methods if isinstance(methods, list) else [])
+        if isinstance(entry, dict) and isinstance(entry.get("timestamp"), int | float)
+    ]
+    return min(times, default=None)
+
+
 def require_admin(
     request: Request,
     user: AuthenticatedUser = Depends(require_verified_user),  # noqa: B008
@@ -36,16 +56,15 @@ def require_admin(
         raise AppError(404, "NOT_FOUND", "Page not found.", "Check the URL and try again.")
 
     settings = request.app.state.settings
-    issued_at = user.claims.get("iat")
-    if isinstance(issued_at, int | float):
-        age_minutes = (datetime.now(UTC).timestamp() - float(issued_at)) / 60.0
-        if age_minutes > settings.ADMIN_IDLE_TIMEOUT_MINUTES:
-            raise AppError(
-                401,
-                "SESSION_EXPIRED",
-                "Your admin session has expired.",
-                "Sign in again to continue.",
-            )
+    signed_in_at = _signed_in_at(user.claims)
+    oldest_allowed = datetime.now(UTC).timestamp() - settings.ADMIN_IDLE_TIMEOUT_MINUTES * 60
+    if signed_in_at is None or signed_in_at < oldest_allowed:
+        raise AppError(
+            401,
+            "SESSION_EXPIRED",
+            "Your admin session has expired.",
+            "Sign in again to continue.",
+        )
 
     if settings.ADMIN_MFA_REQUIRED and user.aal != "aal2":
         raise AppError(

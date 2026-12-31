@@ -9,7 +9,7 @@ services:
     healthCheckPath: /api/v1/health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.13.5
+        value: 3.13.18
       - key: APP_ENV
         value: production
       - key: APP_CORS_ORIGINS

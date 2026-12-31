@@ -63,9 +63,10 @@ class _FakeAuthRepo:
 
 class _FakePaymentRepo:
     def create_request(self, **kwargs: Any) -> dict[str, Any]:
-        return {"id": str(uuid4()), "status": "pending", **kwargs}
+        created_at = datetime.now(UTC).isoformat()
+        return {"id": str(uuid4()), "status": "pending", "created_at": created_at, **kwargs}
 
-    def find_by_transaction_id(self, transaction_id: str) -> list[dict[str, Any]]:
+    def list_by_user(self, user_id: UUID) -> list[dict[str, Any]]:
         return []
 
 

@@ -47,6 +47,7 @@
   "status": {
     "SERVER_WAKING_UP": "Waking up the server. The first request can take up to a minute.",
     "TRAINING": "Training your model. This usually takes under a minute.",
+    "TRAINING_BUSY": "The server is busy training other models. Please try again in a minute.",
     "TRAINING_FAILED": "We could not train a model. Check your selections and try again.",
     "SMALL_DATASET": "Your dataset is small ({row_count} rows). Results may be unreliable.",
     "UNBALANCED_CLASSES": "One class has far fewer rows than the others. Accuracy may look better than it is.",

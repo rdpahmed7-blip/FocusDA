@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -7,6 +8,12 @@ import httpx
 from app.core.errors import AppError
 
 PAYMENTS_PER_PAGE = 1000
+
+
+def transaction_key(transaction_id: str) -> str:
+    """Return only the letters and digits, so that another spelling is still the same ID."""
+    text = unicodedata.normalize("NFKC", transaction_id).casefold()
+    return "".join(char for char in text if char.isalnum())
 
 
 def already_reviewed_error() -> AppError:
@@ -30,13 +37,13 @@ class PaymentRepository(Protocol):
 
     def list_by_user(self, user_id: UUID) -> list[dict[str, Any]]: ...
 
-    def find_by_transaction_id(self, transaction_id: str) -> list[dict[str, Any]]: ...
-
     def get_request(self, request_id: UUID) -> dict[str, Any] | None: ...
 
     def list_all(self) -> list[dict[str, Any]]: ...
 
     def review_request(self, request_id: UUID, fields: dict[str, Any]) -> dict[str, Any]: ...
+
+    def reopen_request(self, request_id: UUID) -> None: ...
 
 
 class SupabasePaymentRepository:
@@ -106,16 +113,6 @@ class SupabasePaymentRepository:
         resp.raise_for_status()
         return list(resp.json())
 
-    def find_by_transaction_id(self, transaction_id: str) -> list[dict[str, Any]]:
-        resp = self._request(
-            "GET",
-            "/rest/v1/payment_requests",
-            headers=self._headers,
-            params={"transaction_id": f"eq.{transaction_id}", "select": "*"},
-        )
-        resp.raise_for_status()
-        return list(resp.json())
-
     def get_request(self, request_id: UUID) -> dict[str, Any] | None:
         resp = self._request(
             "GET",
@@ -162,6 +159,16 @@ class SupabasePaymentRepository:
             raise already_reviewed_error()
         return rows[0]
 
+    def reopen_request(self, request_id: UUID) -> None:
+        resp = self._request(
+            "PATCH",
+            "/rest/v1/payment_requests",
+            headers=self._headers,
+            params={"id": f"eq.{request_id}", "status": "eq.approved"},
+            json_body={"status": "pending", "reviewed_by": None, "reviewed_at": None},
+        )
+        resp.raise_for_status()
+
 
 def submit_payment_request(
     repo: PaymentRepository,
@@ -172,7 +179,8 @@ def submit_payment_request(
     transaction_id: str,
 ) -> dict[str, Any]:
     tx_id = transaction_id.strip()
-    if not tx_id:
+    key = transaction_key(tx_id)
+    if not key:
         raise AppError(
             400,
             "INVALID_TRANSACTION_ID",
@@ -180,21 +188,17 @@ def submit_payment_request(
             "Enter the transaction ID from your payment receipt.",
         )
 
-    existing = repo.find_by_transaction_id(tx_id)
-    for row in existing:
-        if str(row["user_id"]) == str(user_id):
-            raise AppError(
-                409,
-                "DUPLICATE_TRANSACTION_ID",
-                "You have already submitted this transaction ID.",
-                "Check your payment history or enter a new transaction ID.",
-            )
+    if any(transaction_key(row["transaction_id"]) == key for row in repo.list_by_user(user_id)):
+        raise AppError(
+            409,
+            "DUPLICATE_TRANSACTION_ID",
+            "You have already submitted this transaction ID.",
+            "Check your payment history or enter a new transaction ID.",
+        )
 
-    flagged = len(existing) > 0
-    row = repo.create_request(
+    return repo.create_request(
         user_id=user_id,
         name=name.strip(),
         amount=amount,
         transaction_id=tx_id,
     )
-    return {**row, "flagged_duplicate": flagged}

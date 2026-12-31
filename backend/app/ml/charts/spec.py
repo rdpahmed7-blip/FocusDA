@@ -125,7 +125,7 @@ def build_chart_spec(
     fmt = opts.get("format", "number")
     if fmt not in opts_cfg["formats"]:
         raise ValueError(f"Unsupported format: '{fmt}'.")
-    decimals = int(opts.get("decimals", 2))
+    decimals = opts.get("decimals", 2)
     if decimals not in opts_cfg["decimals"]:
         raise ValueError(f"Unsupported decimals: {decimals}.")
     legend_pos = opts.get("legend_position", "top")
@@ -134,7 +134,7 @@ def build_chart_spec(
     sort_order = opts.get("sort", "desc")
     if sort_order not in opts_cfg["sorts"]:
         raise ValueError(f"Unsupported sort: '{sort_order}'.")
-    granularity = str(opts.get("granularity", "month"))
+    granularity = opts.get("granularity", "month")
     if granularity not in grouping["date_granularities"]:
         raise ValueError(f"Unsupported date granularity: '{granularity}'.")
     y_col = columns[-1]

@@ -1,10 +1,12 @@
 import time
+from collections.abc import Iterable
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from app.ml.formulas.errors import FormulaError
-from app.ml.formulas.functions.math import is_blank_value, to_bool, to_number
+from app.ml.formulas.functions.math import is_blank_value, power, to_bool, to_number
 from app.ml.formulas.parser import (
     ASTNode,
     BinOpNode,
@@ -106,6 +108,9 @@ def _eval_node(
         if op == "&":
             l_str = "" if is_blank_value(left) else str(left)
             r_str = "" if is_blank_value(right) else str(right)
+            limit = int(load_formula_config()["limits"]["max_text_length"])
+            if len(l_str) + len(r_str) > limit:
+                raise FormulaError("#VALUE!", f"Text exceeds {limit} characters.", node.position)
             return l_str + r_str
         if op in {"=", "<>", "<", "<=", ">", ">="}:
             return _compare_values(op, left, right, node.position)
@@ -122,9 +127,7 @@ def _eval_node(
                 raise FormulaError("#DIV/0!", "Division by zero.", node.position)
             return l_num / r_num
         if op == "^":
-            if l_num == 0.0 and r_num < 0.0:
-                raise FormulaError("#DIV/0!", "Zero raised to a negative power.", node.position)
-            return l_num**r_num
+            return power(l_num, r_num, node.position)
         raise FormulaError("#VALUE!", f"Unsupported operator '{op}'.", node.position)
 
     if isinstance(node, CallNode):
@@ -151,11 +154,27 @@ def _eval_node(
         fn = resolve_function(node.name, node.position)
         assert fn is not None
         eval_args = [_eval_node(arg, env, lookups, index_cache, deadline) for arg in node.args]
-        if node.name in {"VLOOKUP", "XLOOKUP"}:
-            return fn(eval_args, node.position, index_cache=index_cache)
-        return fn(eval_args, node.position)
+        try:
+            if node.name in {"VLOOKUP", "XLOOKUP"}:
+                return fn(eval_args, node.position, index_cache=index_cache)
+            return fn(eval_args, node.position)
+        except (ArithmeticError, TypeError, ValueError) as exc:
+            raise FormulaError(
+                "#VALUE!", f"{node.name} cannot use these values.", node.position
+            ) from exc
 
     raise FormulaError("#VALUE!", "Invalid AST node.", 0)
+
+
+def _single_value(value: Any) -> Any:
+    """Refuse a result that is no cell value: a table, a column or an endless number."""
+    if isinstance(value, pd.DataFrame | pd.Series | np.ndarray):
+        raise FormulaError("#VALUE!", "The formula must return one value.")
+    if is_blank_value(value):
+        return None
+    if isinstance(value, float | np.floating) and np.isinf(value):
+        raise FormulaError("#VALUE!", "The result is too large.")
+    return value
 
 
 def compile_formula(formula: str) -> ASTNode:
@@ -202,6 +221,14 @@ def _referenced_idents(node: ASTNode, out: set[str]) -> None:
             _referenced_idents(arg, out)
 
 
+def referenced_names(formulas: Iterable[str]) -> set[str]:
+    """Return the column and lookup table names that the formulas read."""
+    names: set[str] = set()
+    for formula in formulas:
+        _referenced_idents(compile_formula(formula), names)
+    return names
+
+
 def evaluate_formula(
     formula: str,
     row: dict[str, Any] | None = None,
@@ -217,7 +244,7 @@ def evaluate_formula(
     _validate_lookups(lookups, int(limits["max_lookup_rows"]))
     index_cache: dict[tuple[int, int], Any] = {}
     deadline = time.monotonic() + budget
-    return _eval_node(ast, row or {}, lookups, index_cache, deadline)
+    return _single_value(_eval_node(ast, row or {}, lookups, index_cache, deadline))
 
 
 def evaluate_formula_column(

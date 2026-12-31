@@ -77,7 +77,7 @@ focusda/
     scripts/                seed_admins.py, cleanup_test.py
     benchmarks/             bench.py
     tests/
-    requirements.txt  requirements-dev.txt  .env.example
+    requirements.txt  requirements-dev.txt  constraints.txt  .env.example
   shared/
     config/                 plans.json token_costs.json chart_types.json
                             formula_functions.json
@@ -133,21 +133,21 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | GET `/functions` |  | formula catalogue |
 | POST `/analyses/{id}/formulas/validate` | formula, target input | result type or error with position |
 | GET `/history`, `/history/{id}` |  | saved reports |
-| POST `/payments`; GET `/payments/mine` | name, amount, transaction ID | request and status |
+| POST `/payments`; GET `/payments/mine` | name, amount, transaction ID | id, status, amount, transaction ID and date; never who reviewed it |
 | GET `/payments/price` |  | what this user pays for the next 30 days |
 | GET `/payments/offer` (public) |  | whether the launch offer is open, never the count |
 | GET `/admin/payments`; POST `.../{id}/approve`, `.../{id}/reject` | reason on reject | updated request |
 | GET `/admin/users`; POST `.../{id}/suspend`, `.../{id}/reactivate`, `.../{id}/downgrade` |  | updated user |
 | GET `/admin/users/{id}` |  | analysis count, payments |
 | POST `/admin/admins` | name, email, initial password | new admin profile |
-| POST `/admin/tokens/grant` | user id, amount up to 200, reason | balance |
+| POST `/admin/tokens/grant` | user id, amount up to 200, reason; `Idempotency-Key` header, so a repeat grants nothing | balance |
 | GET `/admin/analytics`, `/admin/audit-log` | analytics: period 7d, 30d or 12m | data |
 | POST `/contact` (public) | name, email, message | ok; the message is emailed to `CONTACT_EMAIL` and not stored |
 | POST `/internal/cleanup` | secret header | counts |
 
-Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header, and a key pays for one request only. For uploads and training, a repeated key is refused with 409. For predictions, an exact repeat gets its answer again without a second charge, because the first answer may have got lost; the same key with other content, another model or other lookup tables is charged. Supabase, not the token, says whether an email is confirmed, since users can edit that flag in their own token. A token issued before the last password change is refused; a database trigger notes every change, resets included. Sign-up never says whether an email already has an account, and production does not serve `/docs`, `/redoc` or `/openapi.json`.
+Check order on analysis requests: valid token, verified email, not suspended, password changed (admins), owner, not expired, tokens available. Every error returns `{code, message, fix}` with the DD §8 message. Every request that spends tokens sends an `Idempotency-Key` header, and a key pays for one request only. For uploads and training, a repeated key is refused with 409. For predictions, an exact repeat gets its answer again without a second charge, because the first answer may have got lost; the same key with other content, another model or other lookup tables is charged. Another user's analysis gives the same 404 as one that does not exist. Supabase, not the token, says whether an email is confirmed, since users can edit that flag in their own token. A token issued before the last password change is refused; a database trigger notes every change, resets included. Sign-up never says whether an email already has an account, and production does not serve `/docs`, `/redoc` or `/openapi.json`.
 
-Request limits: 1 MB, or the largest upload plus 1 MB for files. Files are read only after the login check, and one at a time per user. `shared/config/plans.json` holds the limits. The website build writes a Content-Security-Policy that allows only its own files, the API and Supabase.
+Request limits: 1 MB, or the largest upload plus 1 MB for files. Files are read only after the login check, and one at a time per user. `shared/config/plans.json` holds the limits. Lists (payments, price, history, admin pages) allow 120 reads a minute per user, and a visitor has 10 wrong cleanup secrets per 15 minutes. Browsers may send only GET, POST and PATCH with the login, content type and idempotency headers, and no reply is kept in a cache. The website build writes a Content-Security-Policy that allows only its own files, the API and Supabase.
 
 ### 3.3 Database tables (Row Level Security on all)
 
@@ -174,13 +174,13 @@ Retention: every request checks `expires_at`. Supabase Cron calls cleanup every 
 
 **CI secrets (GitHub only):** `SUPABASE_DB_URL`, `RENDER_DEPLOY_HOOK`.
 
-Rules: `.env` is never committed; `.env.example` holds names with empty values; only `VITE_` values reach the browser; `config.py` validates with pydantic-settings and stops on a missing value; production refuses to start if the secret key equals the publishable key; personal data is never logged.
+Rules: `.env` is never committed; `.env.example` holds names with empty values; only `VITE_` values reach the browser; `config.py` validates with pydantic-settings and stops on a missing value; production refuses to start if the secret key equals the publishable key, if a website address is not `https`, or if `ADMIN_MFA_REQUIRED` is off; personal data is never logged.
 
 ## 4. Machine learning from scratch, charts and formulas
 
 ### 4.1 Cleaning
 
-1. Read `.csv` (UTF-8, then cp1252) or `.xlsx`, at most 10 MB, 50,000 rows and 1,000 columns. A workbook may unpack to 100 MB at most, and reading stops after the row limit.
+1. Read `.csv` (UTF-8, then cp1252) or `.xlsx`, at most 10 MB, 50,000 rows and 1,000 columns. A workbook may unpack to 100 MB at most, and reading stops after the row limit. The longest CSV row is counted before pandas reads the file, and rows longer than the header are refused.
 2. Trim headers and reject names that become identical. For a new analysis, also reject columns without a name, and files whose first row looks like data: its values fit the columns below and no word stands above numbers or dates. Names made of years or an even series, such as 1, 2, 3, are accepted.
 3. Type each column: number, category, date or free text (over 50 distinct text values; marked Not used). Recognise amounts such as `Rs. 12,000` as numbers.
 4. Treat infinite values as missing. Remove duplicate rows.
@@ -217,7 +217,7 @@ Every transformer has `fit` and `transform`; every model has `fit` and `predict`
 4. Cross-validate (5 folds) in this order: linear or logistic, tree, KNN, forest. Score with R² or accuracy.
 5. At 60 seconds, stop, keep the best model finished and list the skipped ones. No sampling and no extra tokens.
 6. Refit the winner on the training set, evaluate once on the test set, save the pipeline.
-7. One training runs at a time per server process. A run older than `TRAIN_STALE_MINUTES` is marked failed and refunded. Before saving, check that the analysis still exists and is not expired.
+7. One training runs at a time per server process, three more may wait, and others are told that the server is busy. An analysis has one training at a time, and a column counts once as an input. A run older than `TRAIN_STALE_MINUTES` is marked failed and refunded. Before saving, check that the analysis still exists and is not expired.
 
 ### 4.4 Variant loop (how code is chosen)
 
@@ -251,9 +251,9 @@ Tokenizer, Pratt parser, evaluator and function registry written by the team. **
 - **Phase 1:** VLOOKUP, HLOOKUP, XLOOKUP, INDEX, MATCH, IF, IFS, IFERROR, AND, OR, NOT, ISBLANK, SUM, AVERAGE, MIN, MAX, COUNT, COUNTIF, SUMIF, AVERAGEIF, SUMPRODUCT, ROUND, ABS, POWER, MOD.
 - **Phase 2:** CONCAT, LEFT, RIGHT, MID, LEN, UPPER, LOWER, TRIM, YEAR, MONTH, DAY, EDATE, DATEDIF. Never TODAY, NOW, RAND, macros or external links.
 - Errors: `#N/A`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NAME?` with character position.
-- Lookups are exact by default. Lookup tables are named with letters, digits and underscore, and expire with the analysis.
-- Limits: 500 characters, 20 nesting levels, 200 calls, 5 seconds (for all formulas of a what-if request together), 50,000 rows.
-- A formula feeding a model input must return that input’s type. Formulas run first, then the saved pipeline predicts. Formula results never enter training.
+- Lookups are exact by default. Lookup tables are named with letters, digits and underscore, and expire with the analysis. An analysis has at most 5, and only those that a formula names are read.
+- Limits: 500 characters, 20 nesting levels, 200 calls, 5 seconds (for all formulas of a what-if request together), 50,000 rows, 32,767 characters of joined text and 1,000,000 characters of results per request.
+- Formulas can only fill model inputs. A formula feeding a model input must return that input’s type. Formulas run first, then the saved pipeline predicts. Formula results never enter training.
 
 ## 5. Tokens, admin, email, security and limits
 
@@ -286,7 +286,7 @@ Balance = plan allowance minus the net of ledger debits and refunds in the last 
 2. The admin signs in at `/admin/login`. Failures and non-admins see one generic message.
 3. While `must_change_password` is true, every request except GET `/me` and POST `/me/password-changed` returns `403 PASSWORD_CHANGE_REQUIRED`.
 4. The backend checks the current password, requires a new one of at least 12 characters that differs from it, sets it through the Supabase admin API, clears the flag and audits it. The frontend then signs in again.
-5. TOTP is required next. Idle timeout is 480 minutes. Every admin action is audited.
+5. TOTP is required next. The browser signs out after 480 idle minutes, and the server refuses a session 480 minutes after the login, even while it is in use. Every admin action is audited.
 
 An admin can add another admin on `/admin/admins`. The new account follows steps 2 to 5, and creating it is audited and sends the admin welcome email. All admins have the same access. An admin can suspend another admin but not their own account, so at least one always keeps access.
 
@@ -298,8 +298,8 @@ Emails: verification, password reset (Supabase custom SMTP to Resend, port 465 o
 
 ### 5.4 Payments and other rules
 
-- Reject a user’s own repeated transaction ID; flag one already used by another user.
-- An approved payment gives 30 days of premium. Approval is possible once.
+- Reject a user’s own repeated transaction ID; flag one already used by another user. Only letters and digits count, so `TX 9001` and `tx-9001` are the same ID.
+- An approved payment gives 30 days of premium. Approval is possible once, and approvals run one after another. If the plan cannot be saved, the payment is open again.
 - Launch offer (owner's decision, replaces the single price in the PRD and DD): the first 200 paying users pay Rs. 999 for their first 30 days; every renewal and everyone else pays Rs. 2,999. Both numbers are in `shared/config/plans.json` (`launch_offer`). A place is taken when a first payment is submitted and is free again if that payment is rejected. An unapproved payment keeps its place from others for 48 hours only (`hold_hours`), so made-up payments cannot use up the offer; its sender still keeps the price, so slow reviews can lead to a few more than 200. A user who paid the full price first holds no place. Places are worked out from `payment_requests`, so nothing extra is stored. Only admins see how many places are taken (`/admin/finance`).
 - The server accepts any amount and marks one that differs from the expected amount; the admin decides. This covers a user who pays Rs. 999 just as the last place goes.
 - Suspended users are blocked on every request.

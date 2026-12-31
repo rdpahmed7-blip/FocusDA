@@ -222,14 +222,22 @@ def fn_abs(args: list[Any], pos: int) -> float:
     return float(abs(to_number(args[0], pos)))
 
 
+def power(base: float, exp: float, pos: int) -> float:
+    if base == 0.0 and exp < 0.0:
+        raise FormulaError("#DIV/0!", "Zero raised to a negative power.", pos)
+    try:
+        result = base**exp
+    except OverflowError as exc:
+        raise FormulaError("#VALUE!", "The result is too large.", pos) from exc
+    if isinstance(result, complex):
+        raise FormulaError("#VALUE!", "Root of a negative number.", pos)
+    return result
+
+
 def fn_power(args: list[Any], pos: int) -> float:
     if len(args) != 2:
         raise FormulaError("#VALUE!", "POWER requires 2 arguments.", pos)
-    base = to_number(args[0], pos)
-    exp = to_number(args[1], pos)
-    if base == 0.0 and exp < 0.0:
-        raise FormulaError("#DIV/0!", "Zero raised to a negative power.", pos)
-    return float(base**exp)
+    return power(to_number(args[0], pos), to_number(args[1], pos), pos)
 
 
 def fn_mod(args: list[Any], pos: int) -> float:

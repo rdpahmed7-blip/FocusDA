@@ -95,10 +95,10 @@ def tokenize(formula: str, *, max_length: int = 500) -> list[Token]:
             i = end + 1
             continue
 
-        if ch.isdigit() or (ch == "." and i + 1 < n and src[i + 1].isdigit()):
+        if ch.isdecimal() or (ch == "." and i + 1 < n and src[i + 1].isdecimal()):
             j = i
             saw_dot = False
-            while j < n and (src[j].isdigit() or (src[j] == "." and not saw_dot)):
+            while j < n and (src[j].isdecimal() or (src[j] == "." and not saw_dot)):
                 if src[j] == ".":
                     saw_dot = True
                 j += 1

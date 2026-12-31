@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, Request
 
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
-from app.core.roles import require_verified_user
+from app.core.roles import limit_reads, require_verified_user
 from app.services.admin import SavedReportRepository
 from app.services.plans import get_plan_limits, load_messages
 
-router = APIRouter(prefix="/api/v1/history", tags=["history"])
+router = APIRouter(prefix="/api/v1/history", tags=["history"], dependencies=[Depends(limit_reads)])
 
 
 def _readable_reports(request: Request, user: AuthenticatedUser) -> list[dict[str, Any]]:

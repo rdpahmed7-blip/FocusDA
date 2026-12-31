@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -39,6 +42,10 @@ jobs:
         run: ruff format --check .
       - name: Run tests
         run: pytest
+      - name: Check packages for known security problems
+        # With another Python version, pip would build the pinned packages from source.
+        run: pipx run --python "$(which python)" pip-audit==2.10.1 -r requirements.txt
+        timeout-minutes: 5
 
   frontend:
     runs-on: ubuntu-latest
@@ -58,3 +65,5 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      - name: Check packages for known security problems
+        run: npm audit --audit-level=high

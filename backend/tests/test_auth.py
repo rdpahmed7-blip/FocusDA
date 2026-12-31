@@ -145,6 +145,7 @@ def _claims(user_id: UUID, *, aal: str = "aal1") -> dict[str, Any]:
         "email": "user@example.com",
         "aal": aal,
         "iat": int(datetime.now(UTC).timestamp()),
+        "amr": [{"method": "totp", "timestamp": int(datetime.now(UTC).timestamp())}],
     }
 
 

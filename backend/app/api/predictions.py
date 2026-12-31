@@ -23,8 +23,8 @@ from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import require_verified_user
-from app.ml.cleaner import dataframe_to_csv_bytes
-from app.ml.formulas import FormulaError, compile_formula, load_formula_config
+from app.ml.cleaner import dataframe_to_csv_bytes, escape_formulas
+from app.ml.formulas import FormulaError, compile_formula, load_formula_config, referenced_names
 from app.ml.formulas.parser import (
     ASTNode,
     BinOpNode,
@@ -41,6 +41,7 @@ from app.ml.predict import predict_batch, predict_single, predict_what_if
 from app.schemas.phase8 import FormulaValidateRequest, PredictSingleRequest, WhatIfRequest
 from app.services.plans import (
     get_batch_prediction_cost,
+    get_limits,
     get_lookup_cost,
     get_single_prediction_cost,
     get_what_if_cost,
@@ -213,7 +214,16 @@ def upload_lookup_table(
     token_service: TokenService = request.app.state.token_service
 
     analysis = require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
-    if any(row["name"] == clean_name for row in analysis_repo.list_lookup_tables(analysis_id)):
+    tables = analysis_repo.list_lookup_tables(analysis_id)
+    max_tables = int(get_limits()["max_lookup_tables"])
+    if len(tables) >= max_tables:
+        raise AppError(
+            409,
+            "TOO_MANY_LOOKUP_TABLES",
+            f"An analysis can have {max_tables} lookup tables.",
+            "Use one of the tables you already uploaded.",
+        )
+    if any(row["name"] == clean_name for row in tables):
         raise AppError(
             409,
             "DUPLICATE_LOOKUP_NAME",
@@ -357,7 +367,7 @@ def predict_batch_file(
             column_types=column_types_map(analysis),
             ranges=ranges,
         )
-    csv_bytes = dataframe_to_csv_bytes(out_df)
+    csv_bytes = dataframe_to_csv_bytes(escape_formulas(out_df))
 
     return Response(
         content=csv_bytes,
@@ -406,11 +416,13 @@ def predict_what_if_scenarios(
         ),
         explain_bad_inputs(),
     ):
+        used = referenced_names(body.formulas.values())
         lookups = {
             str(row["name"]): pd.read_csv(
                 io.BytesIO(storage_service.download_bytes(str(row["file_path"])))
             )
             for row in lookup_rows
+            if row["name"] in used
         }
         results = predict_what_if(
             pipeline,
