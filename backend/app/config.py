@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.APP_CORS_ORIGINS.split(",") if origin.strip()]
 
+    @property
+    def site_url(self) -> str:
+        """Address of the website, for links and pictures in emails."""
+        return self.cors_origins_list[0].rstrip("/")
+
     @model_validator(mode="after")
     def validate_environment(self) -> "Settings":
         origins = self.cors_origins_list

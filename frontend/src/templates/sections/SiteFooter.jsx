@@ -37,7 +37,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="section-inner">
         <div className="footer-brand">
-          <Logo light />
+          <Logo plate />
           <p>{site.brand.tagline}</p>
         </div>
         <nav className="footer-columns" aria-label="Footer">

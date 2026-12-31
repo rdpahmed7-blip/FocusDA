@@ -14,8 +14,8 @@ import { useToast } from "../../state/toasts.jsx";
 import { AppPage } from "../../templates/page/AppPage.jsx";
 import { PlanCards } from "../../templates/sections/PlanCards.jsx";
 import { formatAmount, formatDate, formatRecentDate, formatTimeLeft } from "../../utils/format.js";
+import { LAUNCH_PRICE } from "../../utils/offer.js";
 
-const PRICE = plansConfig.plans.premium.price_pkr;
 const BANK_LINES = [
   ["bank_name", "Bank"],
   ["account_title", "Account title"],
@@ -68,13 +68,13 @@ function UsageCard() {
   );
 }
 
-function PaymentForm({ onSubmitted }) {
+function PaymentForm({ price, onSubmitted }) {
   const { me } = useAuth();
   const request = useApi();
   const { running, paused, error, setError, run } = useAction();
   const reused = error?.code === "DUPLICATE_TRANSACTION_ID";
   const [values, setValues] = useState({
-    amount: String(PRICE),
+    amount: String(price),
     transaction_id: "",
     name: me.profile.name,
   });
@@ -145,12 +145,12 @@ function AccountDetails() {
   );
 }
 
-function PaymentSteps() {
+function PaymentSteps({ price }) {
   return (
     <section className="card">
       <h2>How to upgrade</h2>
       <ol className="numbered-steps">
-        <li>Pay {formatAmount(PRICE, "Rs.")} to the account shown.</li>
+        <li>Pay {formatAmount(price, "Rs.")} to the account shown.</li>
         <li>Enter amount, transaction ID and name.</li>
         <li>We review within 24 hours.</li>
       </ol>
@@ -196,6 +196,8 @@ export function PlanPage() {
   const { plan } = useAuth().me;
   // Plans and payment must stay reachable when only the earlier requests cannot be loaded.
   const { data: payments, error, reload } = useLoad("/payments/mine");
+  // What this user pays next: the launch price is for a first payment only.
+  const { data: price, error: priceError, reload: reloadPrice } = useLoad("/payments/price");
   const showToast = useToast();
 
   const cards = site.pricing.cards.map((card) => ({
@@ -206,10 +208,10 @@ export function PlanPage() {
 
   return (
     <AppPage title="Plan and upgrade" icon="package" text="See your plan and its limits.">
-      {payments || error ? (
+      {(payments || error) && (price || priceError) ? (
         <div className="stack">
           <div className="plan-row">
-            <PlanCards cards={cards} />
+            <PlanCards cards={cards} offered={price?.amount === LAUNCH_PRICE} />
             <UsageCard />
           </div>
           {error ? (
@@ -219,18 +221,28 @@ export function PlanPage() {
             </section>
           ) : null}
           {payments?.length > 0 ? <RequestStatus payment={payments[0]} /> : null}
-          <Reveal className="two-columns">
-            <PaymentSteps />
-            <PaymentForm
-              onSubmitted={() => {
-                showToast(messages.status.PAYMENT_SUBMITTED);
-                reload();
-              }}
-            />
-          </Reveal>
+          {price ? (
+            <Reveal className="two-columns">
+              <PaymentSteps price={price.amount} />
+              <PaymentForm
+                key={price.amount}
+                price={price.amount}
+                onSubmitted={() => {
+                  showToast(messages.status.PAYMENT_SUBMITTED);
+                  reload();
+                  reloadPrice();
+                }}
+              />
+            </Reveal>
+          ) : (
+            <section className="card">
+              <h2>How to upgrade</h2>
+              <ErrorBanner error={priceError} onRetry={reloadPrice} />
+            </section>
+          )}
         </div>
       ) : (
-        <LoadingState onRetry={reload} />
+        <LoadingState onRetry={() => Promise.all([reload(), reloadPrice()])} />
       )}
     </AppPage>
   );

@@ -134,6 +134,8 @@ Shared components: TopBar, StepBar, TokenBar, Banner, RetentionBar, DataTable, T
 | POST `/analyses/{id}/formulas/validate` | formula, target input | result type or error with position |
 | GET `/history`, `/history/{id}` |  | saved reports |
 | POST `/payments`; GET `/payments/mine` | name, amount, transaction ID | request and status |
+| GET `/payments/price` |  | what this user pays for the next 30 days |
+| GET `/payments/offer` (public) |  | whether the launch offer is open, never the count |
 | GET `/admin/payments`; POST `.../{id}/approve`, `.../{id}/reject` | reason on reject | updated request |
 | GET `/admin/users`; POST `.../{id}/suspend`, `.../{id}/reactivate`, `.../{id}/downgrade` |  | updated user |
 | GET `/admin/users/{id}` |  | analysis count, payments |
@@ -296,6 +298,8 @@ Emails: verification, password reset (Supabase custom SMTP to Resend, port 465 o
 
 - Reject a user’s own repeated transaction ID; flag one already used by another user.
 - An approved payment gives 30 days of premium. Approval is possible once.
+- Launch offer (owner's decision, replaces the single price in the PRD and DD): the first 200 paying users pay Rs. 999 for their first 30 days; every renewal and everyone else pays Rs. 2,999. Both numbers are in `shared/config/plans.json` (`launch_offer`). A place is taken when a first payment is submitted and is free again if that payment is rejected. A user who paid the full price first holds no place. Places are worked out from `payment_requests`, so nothing extra is stored. Only admins see how many places are taken (`/admin/finance`).
+- The server accepts any amount and marks one that differs from the expected amount; the admin decides. This covers a user who pays Rs. 999 just as the last place goes.
 - Suspended users are blocked on every request.
 - HTTPS only. The secret key stays on the backend. The backend loads only model files it wrote.
 

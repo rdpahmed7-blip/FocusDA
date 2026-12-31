@@ -6,11 +6,11 @@ import { Hero } from "../sections/Hero.jsx";
 import { OrbitPair } from "../sections/OrbitPair.jsx";
 
 export function AboutTemplate({ content }) {
-  const { hero, problem, answer, motion, vision, principles, call } = content;
+  const { hero, problem, answer, vision, principles, call } = content;
   return (
     <>
       <Hero {...hero} />
-      <OrbitPair problem={problem} answer={answer} motion={motion} />
+      <OrbitPair problem={problem} answer={answer} />
       <section className="band band-tinted">
         <div className="section-inner">
           <Reveal as="blockquote" itemAs="span" className="vision">

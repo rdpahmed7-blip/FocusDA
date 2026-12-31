@@ -13,6 +13,7 @@
       "name": "Premium",
       "price_pkr": 2999,
       "billing_period_days": 30,
+      "launch_offer": { "price_pkr": 999, "places": 200 },
       "tokens_per_24h": 300,
       "analyses_per_24h": 3,
       "retention_hours": 24,

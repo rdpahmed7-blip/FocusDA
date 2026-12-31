@@ -1,4 +1,3 @@
-import { plansConfig } from "../../content/site.js";
 import { formatAmount, formatRecentDate } from "../../utils/format.js";
 import { CopyButton } from "../ui/CopyButton.jsx";
 import { PaymentFlags } from "./PaymentFlags.jsx";
@@ -11,8 +10,8 @@ export function PaymentSummary({ payment }) {
       <PaymentFlags payment={payment} />
       <dl className="detail-list">
         <div>
-          <dt>Plan price</dt>
-          <dd>{formatAmount(plansConfig.plans.premium.price_pkr, "Rs.")}</dd>
+          <dt>Expected amount</dt>
+          <dd>{formatAmount(payment.expected_amount, "Rs.")}</dd>
         </div>
         <div>
           <dt>Transaction ID</dt>

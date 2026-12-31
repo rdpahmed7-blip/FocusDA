@@ -30,7 +30,7 @@ def render_payment_email(
 ) -> tuple[str, str, str]:
     """Return (template name, html, text) for a reviewed payment request."""
     template = EMAIL_BY_STATUS[payment["status"]]
-    context: dict[str, Any] = {"site_url": settings.cors_origins_list[0].rstrip("/")}
+    context: dict[str, Any] = {"site_url": settings.site_url}
     if template == "payment_approved":
         limits = get_plan_limits("premium")
         context |= {
@@ -70,9 +70,7 @@ def send_admin_welcome(
     user_id: str,
     settings: Settings,
 ) -> None:
-    html_body, text_body = render_email_template(
-        "admin_welcome", {"site_url": settings.cors_origins_list[0].rstrip("/")}
-    )
+    html_body, text_body = render_email_template("admin_welcome", {"site_url": settings.site_url})
     outbox_service.send_templated(
         template="admin_welcome",
         recipient=recipient,

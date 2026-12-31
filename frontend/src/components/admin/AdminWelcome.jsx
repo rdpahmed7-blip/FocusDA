@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../state/auth.jsx";
 import { firstName } from "../../utils/format.js";
-import { LogoMark } from "../ui/Logo.jsx";
+import { Logo } from "../ui/Logo.jsx";
 
 const VISIBLE_MS = 2600;
 
@@ -29,7 +29,7 @@ export function AdminWelcome() {
   if (!open) return null;
   return (
     <div className="admin-welcome" role="status" onClick={close}>
-      <LogoMark size={72} />
+      <Logo plate />
       <p className="admin-welcome-title">
         Welcome, <span className="goodbye-name">{firstName(name) || "Admin"}</span>.
       </p>

@@ -12,7 +12,7 @@ import { Field } from "../../components/ui/Field.jsx";
 import { Reveal } from "../../components/ui/Reveal.jsx";
 import { StatCard } from "../../components/ui/StatCard.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
-import { messages, plansConfig } from "../../content/site.js";
+import { messages } from "../../content/site.js";
 import { useApi } from "../../hooks/useApi.js";
 import { useClock } from "../../hooks/useClock.js";
 import { useToast } from "../../state/toasts.jsx";
@@ -203,10 +203,7 @@ function Payments({ payments, reload }) {
       <section className="card">
         <h2>Before approving</h2>
         <ol className="numbered-steps">
-          <li>
-            Confirm the amount received matches{" "}
-            {formatAmount(plansConfig.plans.premium.price_pkr, "Rs.")}.
-          </li>
+          <li>Confirm the amount received matches the expected amount of the request.</li>
           <li>Check that the transaction ID has not been used before.</li>
           <li>Approval upgrades the account and sends an email.</li>
         </ol>

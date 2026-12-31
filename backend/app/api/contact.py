@@ -16,5 +16,6 @@ def contact(payload: ContactRequest, request: Request) -> dict[str, bool]:
         request.app.state.email_provider,
         request.app.state.settings.CONTACT_EMAIL,
         payload,
+        request.app.state.settings.site_url,
     )
     return {"ok": True}
