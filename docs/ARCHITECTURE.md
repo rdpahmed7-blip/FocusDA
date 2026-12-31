@@ -181,7 +181,7 @@ Rules: `.env` is never committed; `.env.example` holds names with empty values; 
 ### 4.1 Cleaning
 
 1. Read `.csv` (UTF-8, then cp1252) or `.xlsx`, at most 10 MB, 50,000 rows and 1,000 columns. A workbook may unpack to 100 MB at most, and reading stops after the row limit.
-2. Trim headers and reject names that become identical.
+2. Trim headers and reject names that become identical. For a new analysis, also reject columns without a name, and files whose first row looks like data: its values fit the columns below and no word stands above numbers or dates. Names made of years or an even series, such as 1, 2, 3, are accepted.
 3. Type each column: number, category, date or free text (over 50 distinct text values; marked Not used). Recognise amounts such as `Rs. 12,000` as numbers.
 4. Treat infinite values as missing. Remove duplicate rows.
 5. Count missing values. Fill with median or most frequent value for display only. Dates are not filled.

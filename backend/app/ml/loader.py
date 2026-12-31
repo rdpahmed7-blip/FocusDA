@@ -15,15 +15,9 @@ def _trim_and_validate_headers(df: pd.DataFrame) -> pd.DataFrame:
     seen: set[str] = set()
     duplicates: list[str] = []
 
-    for col in df.columns:
-        name = str(col).strip()
-        if not name:
-            raise AppError(
-                400,
-                "INVALID_HEADER",
-                "One or more column headers are empty.",
-                "Give every column a non-empty name and upload again.",
-            )
+    for position, col in enumerate(df.columns):
+        # A name of spaces is no name; pandas marks a missing one like this.
+        name = str(col).strip() or f"Unnamed: {position}"
         if name in seen and name not in duplicates:
             duplicates.append(name)
         seen.add(name)

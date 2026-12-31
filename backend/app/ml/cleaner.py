@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from app.core.errors import AppError
+from app.ml.header import drop_empty_unnamed_columns, require_column_names
 from app.ml.preprocess import normalize_category
 from app.ml.profiler import (
     detect_column_types,
@@ -33,9 +34,10 @@ def clean_dataframe(
     free_text_threshold = int(limits["free_text_unique_threshold"])
     small_dataset_rows = int(limits["small_dataset_rows"])
 
-    cleaned = df.copy()
+    cleaned = drop_empty_unnamed_columns(df).copy()
     raw_row_count = len(cleaned)
     column_types = detect_column_types(cleaned, free_text_unique_threshold=free_text_threshold)
+    require_column_names(cleaned, column_types)
 
     units: dict[str, str] = {}
     for col, col_type in column_types.items():
