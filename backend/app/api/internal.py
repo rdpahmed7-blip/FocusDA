@@ -3,6 +3,7 @@ import hmac
 from fastapi import APIRouter, Header, Request
 
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit, visitor_address
 from app.services.notifications import retry_due_emails
 from app.services.plans import get_limits
 from app.services.retention import RetentionRepository, run_cleanup
@@ -11,11 +12,12 @@ from app.services.storage import StorageService
 router = APIRouter(prefix="/api/v1/internal", tags=["internal"])
 
 
-def _verify_cleanup_secret(provided: str | None, expected: str) -> None:
+def _verify_cleanup_secret(request: Request, provided: str | None, expected: str) -> None:
     if not provided or not hmac.compare_digest(
         provided.encode("utf-8"),
         expected.encode("utf-8"),
     ):
+        enforce_rate_limit(request, "cleanup_wrong_secret", visitor_address(request))
         raise AppError(
             401,
             "INVALID_CLEANUP_SECRET",
@@ -30,7 +32,7 @@ def trigger_cleanup(
     cleanup_secret: str | None = Header(default=None, alias="X-Cleanup-Secret"),
 ) -> dict[str, int]:
     settings = request.app.state.settings
-    _verify_cleanup_secret(cleanup_secret, settings.CLEANUP_SECRET)
+    _verify_cleanup_secret(request, cleanup_secret, settings.CLEANUP_SECRET)
 
     retention_repo: RetentionRepository = request.app.state.retention_repo
     storage_service: StorageService = request.app.state.storage_service

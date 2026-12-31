@@ -103,6 +103,10 @@ class Settings(BaseSettings):
                 raise ValueError("CLEANUP_SECRET must be at least 64 characters in production.")
             if "*" in origins:
                 raise ValueError("APP_CORS_ORIGINS cannot contain '*' in production.")
+            if not all(origin.startswith("https://") for origin in origins):
+                raise ValueError("APP_CORS_ORIGINS must use https in production.")
+            if not self.ADMIN_MFA_REQUIRED:
+                raise ValueError("ADMIN_MFA_REQUIRED cannot be off in production.")
 
         return self
 

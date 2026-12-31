@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,8 +13,11 @@ from app.ml.profiler import (
     flag_outliers,
     is_rupee_column,
     parse_amount_series,
+    parse_amount_value,
 )
 from app.services.plans import get_limits, load_messages
+
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 
 @dataclass(frozen=True)
@@ -133,6 +137,29 @@ def clean_dataframe(
         "warnings": warnings,
     }
     return CleanResult(dataframe=cleaned, columns=columns_meta, cleaning_report=cleaning_report)
+
+
+def _as_plain_text(value: object) -> object:
+    """Put a quote before text that a spreadsheet would run as a formula; amounts stay."""
+    runs = isinstance(value, str) and value.startswith(FORMULA_STARTS)
+    return f"'{value}" if runs and math.isnan(parse_amount_value(value)) else value
+
+
+def escape_formulas(df: pd.DataFrame) -> pd.DataFrame:
+    """Return the table with every name and text value safe to open in a spreadsheet."""
+    escaped = df.rename(columns=_as_plain_text)
+    for position, dtype in enumerate(escaped.dtypes):
+        if pd.api.types.is_numeric_dtype(dtype):
+            continue
+        column = escaped.iloc[:, position]
+        changed = {
+            value: plain
+            for value in column.unique()
+            if (plain := _as_plain_text(value)) is not value
+        }
+        if changed:
+            escaped.isetitem(position, column.replace(changed))
+    return escaped
 
 
 def dataframe_to_csv_bytes(df: pd.DataFrame) -> bytes:

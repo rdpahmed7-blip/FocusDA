@@ -459,3 +459,91 @@ Measured on Linux (Python 3.13) with the same script.
 | 50,000 | `v4_value_counts` | 2.290 | 131.9 |
 
 **Winner:** `v3_factorize` (one round only: a second set of variants was not written).
+
+## Security Audit: File Width and Spreadsheet Formulas
+
+Measured with the same script on Linux (Python 3.13.18), so compare these times only with each other.
+
+### 1. Longest CSV Row (`widest_row`)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_csv_reader` | 5.619 | 237.6 |
+| 1,000 | `v2_split_lines` | 4.403 | 248.8 |
+| 1,000 | `v3_numpy_marks` | 2.377 | 248.7 |
+| 1,000 | `v4_regex_fields` | 6.162 | 2.0 |
+| 10,000 | `v1_csv_reader` | 32.910 | 2,513.2 |
+| 10,000 | `v2_split_lines` | 25.496 | 2,533.9 |
+| 10,000 | `v3_numpy_marks` | 20.369 | 2,533.7 |
+| 10,000 | `v4_regex_fields` | 58.758 | 2.0 |
+| 50,000 | `v1_csv_reader` | 169.265 | 13,214.6 |
+| 50,000 | `v2_split_lines` | 130.815 | 12,779.3 |
+| 50,000 | `v3_numpy_marks` | **106.327** | 12,779.1 |
+| 50,000 | `v4_regex_fields` | 289.982 | 2.0 |
+
+**Round 2** (under 10% faster, so the loop stopped)
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `r1_best_numpy_marks` | 2.422 | 248.7 |
+| 1,000 | `r2_translate_numpy` | 2.343 | 248.7 |
+| 1,000 | `r2_translate_split` | 2.686 | 248.7 |
+| 10,000 | `r1_best_numpy_marks` | 20.977 | 2,533.7 |
+| 10,000 | `r2_translate_numpy` | 20.898 | 2,533.7 |
+| 10,000 | `r2_translate_split` | 25.238 | 2,533.7 |
+| 50,000 | `r1_best_numpy_marks` | 109.923 | 12,779.1 |
+| 50,000 | `r2_translate_numpy` | **107.965** | 12,779.1 |
+| 50,000 | `r2_translate_split` | 128.807 | 12,779.1 |
+
+**Winner:** `r2_translate_numpy` (drops quoted values, keeps only commas and line ends, measures the gaps). A 10 MB file of commas takes 0.01 s, one of quotes 0.4 s.
+
+### 2. Formula Cells in Downloads (`escape_formulas`)
+
+**Round 1**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `v1_loop` | 0.722 | 26.2 |
+| 1,000 | `v2_vectorized_str` | 3.786 | 89.6 |
+| 1,000 | `v3_unique_map` | 1.941 | 66.0 |
+| 1,000 | `v4_mask_then_map` | 2.944 | 77.5 |
+| 10,000 | `v1_loop` | 4.525 | 249.2 |
+| 10,000 | `v2_vectorized_str` | 15.943 | 767.9 |
+| 10,000 | `v3_unique_map` | 2.995 | 593.4 |
+| 10,000 | `v4_mask_then_map` | 6.195 | 685.9 |
+| 50,000 | `v1_loop` | 22.175 | 1,260.2 |
+| 50,000 | `v2_vectorized_str` | 76.207 | 3,784.3 |
+| 50,000 | `v3_unique_map` | **12.628** | 3,383.9 |
+| 50,000 | `v4_mask_then_map` | 27.045 | 3,389.8 |
+
+**Round 2**
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `r1_best_unique_map` | 1.454 | 66.4 |
+| 1,000 | `r2_replace_changed` | 0.937 | 66.1 |
+| 1,000 | `r2_factorize` | 0.809 | 54.0 |
+| 10,000 | `r1_best_unique_map` | 3.301 | 593.4 |
+| 10,000 | `r2_replace_changed` | 2.225 | 593.4 |
+| 10,000 | `r2_factorize` | 4.105 | 480.2 |
+| 50,000 | `r1_best_unique_map` | 12.989 | 3,383.9 |
+| 50,000 | `r2_replace_changed` | **8.489** | 2,937.1 |
+| 50,000 | `r2_factorize` | 21.755 | 2,071.2 |
+
+**Round 3** (no improvement)
+
+| Rows | Variant | Median (ms) | Peak Memory (KiB) |
+| ---: | --- | ---: | ---: |
+| 1,000 | `r2_best_replace` | 0.945 | 66.1 |
+| 1,000 | `r3_prefix_first` | 0.920 | 66.0 |
+| 1,000 | `r3_where_map` | 2.073 | 55.0 |
+| 10,000 | `r2_best_replace` | 2.080 | 593.2 |
+| 10,000 | `r3_prefix_first` | 2.095 | 593.2 |
+| 10,000 | `r3_where_map` | 3.351 | 503.2 |
+| 50,000 | `r2_best_replace` | **8.100** | 2,936.9 |
+| 50,000 | `r3_prefix_first` | 8.845 | 2,936.9 |
+| 50,000 | `r3_where_map` | 9.000 | 2,495.4 |
+
+**Winner:** `r2_replace_changed` (checks each distinct value once, replaces only those that change).

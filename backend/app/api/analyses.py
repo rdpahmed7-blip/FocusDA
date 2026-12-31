@@ -14,6 +14,7 @@ from starlette.datastructures import FormData
 from app.api.uploads import form_file, upload_form
 from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
+from app.core.in_progress import InProgress
 from app.core.rate_limit import enforce_rate_limit
 from app.core.roles import require_verified_user
 from app.ml.charts.rules import resolve_chart_rule
@@ -25,13 +26,20 @@ from app.ml.persist import serialize_pipeline
 from app.ml.trainer import train_model
 from app.schemas.analyses import ActiveAnalysisItem, CreateAnalysisResponse
 from app.schemas.phase8 import ChartRequest, TrainRangeItem, TrainRequest
-from app.services.plans import get_plan_limits, get_training_cost, get_upload_cost, load_messages
+from app.services.plans import (
+    get_limits,
+    get_plan_limits,
+    get_training_cost,
+    get_upload_cost,
+    load_messages,
+)
 from app.services.reports import render_report
 from app.services.storage import AnalysisRepository, StorageService
 from app.services.tokens import TokenService, TokenSpendResult
 
 router = APIRouter(prefix="/api/v1", tags=["analyses"])
 _TRAIN_LOCK = threading.Lock()
+_training = InProgress()
 
 
 def require_idempotency_key(idempotency_key: str | None) -> str:
@@ -158,19 +166,17 @@ def require_owned_analysis(
     now: datetime,
 ) -> dict[str, Any]:
     analysis = analysis_repo.get_analysis(analysis_id)
-    if analysis is None or analysis.get("deleted_at") is not None:
+    # Another user's analysis gets the same answer, so nobody can find out which IDs exist.
+    if (
+        analysis is None
+        or analysis.get("deleted_at") is not None
+        or str(analysis.get("user_id")) != str(user_id)
+    ):
         raise AppError(
             404,
             "NOT_FOUND",
             "Analysis not found.",
             "Check the analysis ID and try again.",
-        )
-    if str(analysis.get("user_id")) != str(user_id):
-        raise AppError(
-            403,
-            "FORBIDDEN",
-            "You do not have access to this analysis.",
-            "Open an analysis from your own workspace.",
         )
     if _parse_iso(analysis["expires_at"]) <= now:
         raise AppError(
@@ -352,6 +358,7 @@ def build_analysis_chart(
     df = load_analysis_dataframe(analysis, storage_service)
     column_types = column_types_map(analysis)
 
+    options = body.options.model_dump(exclude_unset=True)
     try:
         _, recommended, allowed = resolve_chart_rule(body.columns, column_types)
         spec = build_chart_spec(
@@ -359,7 +366,7 @@ def build_analysis_chart(
             body.columns,
             column_types,
             chart_type=body.type,
-            options=body.options,
+            options=options,
         )
     except (ValueError, KeyError) as exc:
         raise AppError(
@@ -371,13 +378,42 @@ def build_analysis_chart(
 
     analysis_repo.update_analysis(
         analysis_id,
-        {"chart_options": {"columns": body.columns, "type": spec["type"], "options": body.options}},
+        {"chart_options": {"columns": body.columns, "type": spec["type"], "options": options}},
     )
     return {
         "recommended_type": recommended,
         "allowed_types": allowed,
         "spec": spec,
     }
+
+
+def _training_in_progress_error() -> AppError:
+    return AppError(
+        409,
+        "TRAINING_IN_PROGRESS",
+        load_messages()["status"]["TRAINING"],
+        "Wait for the current training run to finish.",
+    )
+
+
+@contextlib.contextmanager
+def _training_turn(analysis_id: UUID) -> Iterator[None]:
+    """Wait for the one training place; a long queue would hold every thread of the server."""
+    with (
+        _training.hold(
+            analysis_id,
+            _training_in_progress_error(),
+            limit=int(get_limits()["max_queued_trainings"]),
+            full=AppError(
+                429,
+                "TRAINING_BUSY",
+                load_messages()["status"]["TRAINING_BUSY"],
+                "Your data is saved, so you can start the training again.",
+            ),
+        ),
+        _TRAIN_LOCK,
+    ):
+        yield
 
 
 @router.post("/analyses/{analysis_id}/train")
@@ -401,12 +437,7 @@ def train_analysis_model(
         started_raw = analysis.get("training_started_at")
         stale_cutoff = now - timedelta(minutes=settings.TRAIN_STALE_MINUTES)
         if started_raw is None or _parse_iso(started_raw) > stale_cutoff:
-            raise AppError(
-                409,
-                "TRAINING_IN_PROGRESS",
-                load_messages()["status"]["TRAINING"],
-                "Wait for the current training run to finish.",
-            )
+            raise _training_in_progress_error()
         analysis_repo.update_analysis(analysis_id, {"status": "failed"})
         token_service.refund_stale_debit(user.id, analysis_id, "train_model")
 
@@ -419,6 +450,13 @@ def train_analysis_model(
             "Label column cannot be included in input columns.",
             "Remove the label column from inputs and try again.",
         )
+    if len(set(body.inputs)) != len(body.inputs):
+        raise AppError(
+            400,
+            "INVALID_TRAINING_CONFIG",
+            "Each input column can be used only once.",
+            "Remove the repeated columns from inputs and try again.",
+        )
     for col in [body.label, *body.inputs]:
         if col not in column_types or column_types[col] in {"date", "free_text"}:
             raise AppError(
@@ -428,74 +466,75 @@ def train_analysis_model(
                 "Choose only numeric or category columns.",
             )
 
-    df = load_analysis_dataframe(analysis, storage_service)
     ranges_payload = [r.model_dump() for r in body.ranges]
 
-    with (
-        _TRAIN_LOCK,
-        charged_step(
+    with _training_turn(analysis_id):
+        # Read only now, so that waiting requests hold no tables in memory.
+        df = load_analysis_dataframe(analysis, storage_service)
+        with charged_step(
             token_service,
             user_id=user.id,
             cost=get_training_cost(len(df)),
             idempotency_key=key,
             reason="train_model",
             analysis_id=analysis_id,
-        ),
-    ):
-        analysis_repo.update_analysis(
-            analysis_id,
-            {"status": "training", "training_started_at": datetime.now(UTC).isoformat()},
-        )
-        try:
-            result = train_model(
-                df,
-                body.label,
-                body.inputs,
-                column_types,
-                test_size=settings.TRAIN_TEST_SIZE,
-                cv_folds=settings.TRAIN_CV_FOLDS,
-                seed=settings.TRAIN_RANDOM_SEED,
-                time_budget_seconds=settings.TRAIN_TIME_BUDGET_SECONDS,
-                tree_max_depth=settings.TREE_MAX_DEPTH,
-                forest_max_trees=settings.FOREST_MAX_TREES,
-            )
-            # Verify the analysis was not deleted or expired while training ran.
-            require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
-
-            model_base = f"analyses/{user.id}/{analysis_id}/model"
-            json_bytes, npz_bytes = serialize_pipeline(result.pipeline)
-            storage_service.upload_bytes(f"{model_base}.json", json_bytes, "application/json")
-            storage_service.upload_bytes(f"{model_base}.npz", npz_bytes, "application/octet-stream")
-            metrics_payload = {
-                "cv_scores": result.cv_scores,
-                "test_metrics": result.test_metrics,
-                "actual_vs_predicted": result.actual_vs_predicted,
-                "warnings": result.warnings,
-            }
+        ):
             analysis_repo.update_analysis(
                 analysis_id,
-                {
-                    "status": "trained",
-                    "label": body.label,
-                    "inputs": body.inputs,
-                    "ranges": ranges_payload,
-                    "task": result.task,
-                    "model_name": result.best_model_name,
-                    "metrics": metrics_payload,
-                    "skipped_models": result.skipped_models,
-                    "model_path": model_base,
-                },
+                {"status": "training", "training_started_at": datetime.now(UTC).isoformat()},
             )
-        except Exception as exc:
-            analysis_repo.update_analysis(analysis_id, {"status": "failed"})
-            if isinstance(exc, ValueError):
-                raise AppError(
-                    400,
-                    "INVALID_TRAINING_CONFIG",
-                    load_messages()["status"]["TRAINING_FAILED"],
-                    str(exc),
-                ) from exc
-            raise
+            try:
+                result = train_model(
+                    df,
+                    body.label,
+                    body.inputs,
+                    column_types,
+                    test_size=settings.TRAIN_TEST_SIZE,
+                    cv_folds=settings.TRAIN_CV_FOLDS,
+                    seed=settings.TRAIN_RANDOM_SEED,
+                    time_budget_seconds=settings.TRAIN_TIME_BUDGET_SECONDS,
+                    tree_max_depth=settings.TREE_MAX_DEPTH,
+                    forest_max_trees=settings.FOREST_MAX_TREES,
+                )
+                # Verify the analysis was not deleted or expired while training ran.
+                require_owned_analysis(analysis_repo, analysis_id, user.id, datetime.now(UTC))
+
+                model_base = f"analyses/{user.id}/{analysis_id}/model"
+                json_bytes, npz_bytes = serialize_pipeline(result.pipeline)
+                storage_service.upload_bytes(f"{model_base}.json", json_bytes, "application/json")
+                storage_service.upload_bytes(
+                    f"{model_base}.npz", npz_bytes, "application/octet-stream"
+                )
+                metrics_payload = {
+                    "cv_scores": result.cv_scores,
+                    "test_metrics": result.test_metrics,
+                    "actual_vs_predicted": result.actual_vs_predicted,
+                    "warnings": result.warnings,
+                }
+                analysis_repo.update_analysis(
+                    analysis_id,
+                    {
+                        "status": "trained",
+                        "label": body.label,
+                        "inputs": body.inputs,
+                        "ranges": ranges_payload,
+                        "task": result.task,
+                        "model_name": result.best_model_name,
+                        "metrics": metrics_payload,
+                        "skipped_models": result.skipped_models,
+                        "model_path": model_base,
+                    },
+                )
+            except Exception as exc:
+                analysis_repo.update_analysis(analysis_id, {"status": "failed"})
+                if isinstance(exc, ValueError):
+                    raise AppError(
+                        400,
+                        "INVALID_TRAINING_CONFIG",
+                        load_messages()["status"]["TRAINING_FAILED"],
+                        str(exc),
+                    ) from exc
+                raise
 
     if get_plan_limits(user.profile.plan, user.profile.premium_until).history_enabled and hasattr(
         request.app.state, "report_repo"

@@ -29,6 +29,7 @@ class _FakeVerifier:
             "email": "user@example.com",
             "aal": self._aal,
             "iat": int(datetime.now(UTC).timestamp()),
+            "amr": [{"method": "totp", "timestamp": int(datetime.now(UTC).timestamp())}],
         }
 
 
@@ -176,12 +177,15 @@ class _FakeTokenService:
         amount: int,
         admin_id: UUID,
         note: str,
-    ) -> TokenBalance:
-        self.tokens_left += amount
-        self.grants.append(
-            {"user_id": user_id, "amount": amount, "admin_id": admin_id, "note": note}
-        )
-        return self.get_balance(user_id)
+        idempotency_key: str,
+    ) -> tuple[TokenBalance, bool]:
+        granted = all(grant["key"] != idempotency_key for grant in self.grants)
+        if granted:
+            self.tokens_left += amount
+            self.grants.append(
+                {"user_id": user_id, "amount": amount, "note": note, "key": idempotency_key}
+            )
+        return self.get_balance(user_id), granted
 
 
 class _FakeStorage:
@@ -300,9 +304,6 @@ class _FakePaymentRepo:
     def list_by_user(self, user_id: UUID) -> list[dict[str, Any]]:
         return [r for r in self.rows.values() if r["user_id"] == str(user_id)]
 
-    def find_by_transaction_id(self, transaction_id: str) -> list[dict[str, Any]]:
-        return [r for r in self.rows.values() if r["transaction_id"] == transaction_id]
-
     def get_request(self, request_id: UUID) -> dict[str, Any] | None:
         return self.rows.get(str(request_id))
 
@@ -313,6 +314,9 @@ class _FakePaymentRepo:
         row = self.rows[str(request_id)]
         row.update(fields)
         return row
+
+    def reopen_request(self, request_id: UUID) -> None:
+        self.rows[str(request_id)]["status"] = "pending"
 
 
 class _FakeAdminRepo:
@@ -713,7 +717,7 @@ def test_admin_audit_logging_and_email_outbox_rows() -> None:
     assert statuses == ["suspended", "active", "active"]
     admin_client.post(
         "/api/v1/admin/tokens/grant",
-        headers={"Authorization": "Bearer t"},
+        headers={"Authorization": "Bearer t", "Idempotency-Key": "grant"},
         json={"user_id": str(target_user_id), "amount": 25, "reason": "Support credit"},
     )
 
@@ -745,7 +749,6 @@ def test_history_premium_gate_and_payment_duplicate_rules() -> None:
         json={"name": "User A", "amount": 1500, "transaction_id": "TX-DUP"},
     )
     assert p1.status_code == 201
-    assert p1.json()["flagged_duplicate"] is False
 
     # Same user repeats TX-DUP -> 409
     p2 = free_client.post(

@@ -4,7 +4,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from app.ml.formulas import evaluate_formula, load_formula_config
+from app.ml.formulas import FormulaError, evaluate_formula, load_formula_config
 from app.ml.preprocess import Pipeline
 from app.ml.profiler import parse_amount_series
 from app.services.plans import load_messages
@@ -102,19 +102,30 @@ def predict_what_if(
     ranges: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Evaluate scenario formulas first, then run pipeline predictions."""
+    formulas = formulas or {}
+    unknown = [target for target in formulas if target not in input_cols]
+    if unknown:
+        raise ValueError(f"Formulas can only fill model inputs, not: {', '.join(unknown)}.")
+    limits = load_formula_config()["limits"]
+    text_left = int(limits["max_result_text_length"])
     resolved_rows: list[dict[str, Any]] = []
     # One time limit for all formulas together: a request may hold any number of them.
-    deadline = time.monotonic() + float(load_formula_config()["limits"]["timeout_seconds"])
+    deadline = time.monotonic() + float(limits["timeout_seconds"])
     for scenario in scenarios:
         row = {col: scenario.get(col) for col in input_cols}
-        if formulas:
-            for target_col, expr in formulas.items():
-                row[target_col] = evaluate_formula(
-                    expr,
-                    {**scenario, **row},
-                    lookup_tables=lookup_tables,
-                    timeout_seconds=deadline - time.monotonic(),
-                )
+        for target_col, expr in formulas.items():
+            result = evaluate_formula(
+                expr,
+                {**scenario, **row},
+                lookup_tables=lookup_tables,
+                timeout_seconds=deadline - time.monotonic(),
+            )
+            # Every result stays in memory until the last scenario is ready.
+            if isinstance(result, str):
+                text_left -= len(result)
+                if text_left < 0:
+                    raise FormulaError("#VALUE!", "The formula results are too long.")
+            row[target_col] = result
         resolved_rows.append(row)
 
     df = prepare_inputs(pd.DataFrame(resolved_rows, columns=input_cols), input_cols, column_types)

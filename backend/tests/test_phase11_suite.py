@@ -10,6 +10,7 @@ from app.services.email.outbox import (
     render_email_template,
 )
 from app.services.notifications import retry_due_emails
+from app.services.payment_review import list_flagged_requests
 from app.services.plans import get_plan_limits
 from tests.test_phase8_api import _build_client, _FakeOutboxRepo
 
@@ -25,7 +26,6 @@ def test_repeat_and_foreign_transaction_ids() -> None:
         json={"name": "User A", "amount": 1500, "transaction_id": "TX-9001"},
     )
     assert r1.status_code == 201
-    assert r1.json()["flagged_duplicate"] is False
 
     # User A repeats TX-9001 -> 409
     r2 = user_a_client.post(
@@ -36,8 +36,8 @@ def test_repeat_and_foreign_transaction_ids() -> None:
     assert r2.status_code == 409
     assert r2.json()["code"] == "DUPLICATE_TRANSACTION_ID"
 
-    # User B submits the same foreign TX-9001 -> 201 with flagged_duplicate=True
-    user_b_client, _, b_deps = _build_client(plan="free")
+    # User B submits the same foreign TX-9001 -> 201, and only the admin sees the flag
+    user_b_client, _, _ = _build_client(plan="free")
     user_b_client.app.state.payment_repo = shared_payment_repo
     r3 = user_b_client.post(
         "/api/v1/payments",
@@ -45,8 +45,9 @@ def test_repeat_and_foreign_transaction_ids() -> None:
         json={"name": "User B", "amount": 1500, "transaction_id": "TX-9001"},
     )
     assert r3.status_code == 201
-    assert r3.json()["flagged_duplicate"] is True
-    assert b_deps is not None
+    assert r3.json().keys() == {"id", "status", "amount", "transaction_id", "created_at"}
+    rows = list_flagged_requests(shared_payment_repo, {})
+    assert [row["duplicate_transaction_id"] for row in rows] == [True, True]
 
 
 def test_single_approval_premium_upgrade_and_expiry() -> None:
@@ -154,7 +155,7 @@ def test_every_admin_action_audited() -> None:
     assert (
         admin_client.post(
             "/api/v1/admin/tokens/grant",
-            headers={"Authorization": "Bearer t"},
+            headers={"Authorization": "Bearer t", "Idempotency-Key": "grant"},
             json={"user_id": str(u1), "amount": 50, "reason": "Compensation"},
         ).status_code
         == 200

@@ -1,12 +1,15 @@
+import contextlib
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 
+from app.api.analyses import require_idempotency_key
 from app.core.auth import AuthenticatedUser, AuthRepository, ProfileRecord
 from app.core.errors import AppError
-from app.core.roles import require_admin
+from app.core.roles import limit_reads, require_admin
 from app.schemas.admin import AdminCreateRequest
 from app.schemas.phase8 import PaymentRejectRequest, TokenGrantRequest
 from app.services.admin import ANALYTICS_RANGE_DAYS, AdminRepository
@@ -16,7 +19,8 @@ from app.services.payments import PaymentRepository, already_reviewed_error
 from app.services.plans import effective_plan
 from app.services.tokens import TokenService
 
-router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(limit_reads)])
+_APPROVAL_LOCK = threading.Lock()
 
 
 @router.get("/payments")
@@ -77,23 +81,31 @@ def approve_payment(
     admin_repo: AdminRepository = request.app.state.admin_repo
     auth_repo: AuthRepository = request.app.state.auth_repo
 
-    payment = _get_pending_payment(payment_repo, request_id)
-    user_id = UUID(str(payment["user_id"]))
-    now = datetime.now(UTC)
-    profile = ProfileRecord.from_row(auth_repo.get_profile(user_id) or {"id": user_id})
-    # Paying before the current month ends must not shorten the time already paid for.
-    still_premium = effective_plan(profile.plan, profile.premium_until, now) == "premium"
-    start = profile.premium_until if still_premium else now
-    premium_until = start + timedelta(days=settings.PAYMENT_DURATION_DAYS)
+    # Two approvals at once would both start from the same end date and lose 30 days.
+    with _APPROVAL_LOCK:
+        payment = _get_pending_payment(payment_repo, request_id)
+        user_id = UUID(str(payment["user_id"]))
+        now = datetime.now(UTC)
+        profile = ProfileRecord.from_row(auth_repo.get_profile(user_id) or {"id": user_id})
+        # Paying before the current month ends must not shorten the time already paid for.
+        still_premium = effective_plan(profile.plan, profile.premium_until, now) == "premium"
+        start = profile.premium_until if still_premium else now
+        premium_until = start + timedelta(days=settings.PAYMENT_DURATION_DAYS)
 
-    updated = payment_repo.review_request(
-        request_id,
-        {"status": "approved", "reviewed_by": str(admin.id), "reviewed_at": now.isoformat()},
-    )
-    admin_repo.update_user_profile(
-        user_id,
-        {"plan": "premium", "premium_until": premium_until.isoformat()},
-    )
+        updated = payment_repo.review_request(
+            request_id,
+            {"status": "approved", "reviewed_by": str(admin.id), "reviewed_at": now.isoformat()},
+        )
+        try:
+            admin_repo.update_user_profile(
+                user_id,
+                {"plan": "premium", "premium_until": premium_until.isoformat()},
+            )
+        except Exception:
+            # The user did not get the plan, so the payment must stay open for another try.
+            with contextlib.suppress(Exception):
+                payment_repo.reopen_request(request_id)
+            raise
     _finish_review(
         request, admin, updated, {"premium_until": premium_until.isoformat()}, premium_until
     )
@@ -109,17 +121,16 @@ def reject_payment(
 ) -> dict[str, Any]:
     payment_repo: PaymentRepository = request.app.state.payment_repo
     _get_pending_payment(payment_repo, request_id)
-    reason = body.reason.strip()
     updated = payment_repo.review_request(
         request_id,
         {
             "status": "rejected",
-            "reject_reason": reason,
+            "reject_reason": body.reason,
             "reviewed_by": str(admin.id),
             "reviewed_at": datetime.now(UTC).isoformat(),
         },
     )
-    _finish_review(request, admin, updated, {"reason": reason})
+    _finish_review(request, admin, updated, {"reason": body.reason})
     return updated
 
 
@@ -225,22 +236,26 @@ def create_admin(
 def grant_tokens(
     request: Request,
     body: TokenGrantRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     admin: AuthenticatedUser = Depends(require_admin),  # noqa: B008
 ) -> dict[str, Any]:
+    key = require_idempotency_key(idempotency_key)
     token_service: TokenService = request.app.state.token_service
     admin_repo: AdminRepository = request.app.state.admin_repo
-    balance = token_service.grant_tokens(
+    balance, granted = token_service.grant_tokens(
         user_id=body.user_id,
         amount=body.amount,
         admin_id=admin.id,
-        note=body.reason.strip(),
+        note=body.reason,
+        idempotency_key=f"admin_grant:{key}:{body.amount}",
     )
-    admin_repo.log_action(
-        admin_id=admin.id,
-        action="tokens_granted",
-        target_user=body.user_id,
-        details={"amount": body.amount, "reason": body.reason.strip()},
-    )
+    if granted:
+        admin_repo.log_action(
+            admin_id=admin.id,
+            action="tokens_granted",
+            target_user=body.user_id,
+            details={"amount": body.amount, "reason": body.reason},
+        )
     return {
         "tokens_left": balance.tokens_left,
         "allowance": balance.allowance,

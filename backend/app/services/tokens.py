@@ -30,6 +30,10 @@ def format_duration(delta: timedelta) -> str:
     return f"{max(1, minutes)} min"
 
 
+# The Postgres error code when a row with the same unique values exists.
+UNIQUE_VIOLATION = "23505"
+
+
 @dataclass(frozen=True)
 class TokenBalance:
     plan: PlanName
@@ -116,7 +120,7 @@ class TokenStore(Protocol):
         admin_id: UUID,
         note: str,
         idempotency_key: str,
-    ) -> None: ...
+    ) -> bool: ...
 
 
 class SupabaseTokenStore:
@@ -258,7 +262,8 @@ class SupabaseTokenStore:
         admin_id: UUID,
         note: str,
         idempotency_key: str,
-    ) -> None:
+    ) -> bool:
+        """Add the tokens once per key; return False when this key was used before."""
         url = f"{self._base_url}/rest/v1/token_ledger"
         payload = {
             "user_id": str(user_id),
@@ -273,7 +278,10 @@ class SupabaseTokenStore:
         else:
             with httpx.Client(timeout=self._timeout) as client:
                 response = client.post(url, json=payload, headers=self._headers)
+        if response.status_code == 409 and response.json().get("code") == UNIQUE_VIOLATION:
+            return False
         response.raise_for_status()
+        return True
 
 
 class TokenService:
@@ -488,18 +496,15 @@ class TokenService:
         amount: int,
         admin_id: UUID,
         note: str,
-        idempotency_key: str | None = None,
-    ) -> TokenBalance:
+        idempotency_key: str,
+    ) -> tuple[TokenBalance, bool]:
         if amount < 1 or amount > 200:
             raise ValueError("amount must be between 1 and 200.")
-        from uuid import uuid4
-
-        key = idempotency_key.strip() if idempotency_key else f"admin_grant:{uuid4()}"
-        self._store.grant_tokens(
+        granted = self._store.grant_tokens(
             user_id=user_id,
             amount=amount,
             admin_id=admin_id,
             note=note,
-            idempotency_key=key,
+            idempotency_key=idempotency_key,
         )
-        return self.get_balance(user_id)
+        return self.get_balance(user_id), granted

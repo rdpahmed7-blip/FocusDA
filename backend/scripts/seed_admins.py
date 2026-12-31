@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
-from app.services.email import build_outbox_service
+from app.services.email import build_email_provider, build_outbox_service
 from app.services.notifications import send_admin_welcome
 
 
@@ -72,7 +72,7 @@ def seed_admins(reset: bool = False) -> int:
 
     base_url = settings.SUPABASE_URL.rstrip("/")
     headers = _admin_headers(settings.SUPABASE_SECRET_KEY)
-    outbox_service = build_outbox_service(settings)
+    outbox_service = build_outbox_service(settings, build_email_provider(settings))
 
     with httpx.Client(timeout=15.0) as client:
         existing_count = _existing_admins(client, base_url, headers)

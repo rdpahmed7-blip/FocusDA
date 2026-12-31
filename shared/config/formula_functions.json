@@ -25,6 +25,8 @@
     "max_nesting_levels": 20,
     "max_calls": 200,
     "timeout_seconds": 5,
-    "max_lookup_rows": 50000
+    "max_lookup_rows": 50000,
+    "max_text_length": 32767,
+    "max_result_text_length": 1000000
   }
 }

@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 
 from app.core.errors import AppError
 from app.services.plans import get_limits
-from app.services.tokens import TokenService
+from app.services.tokens import UNIQUE_VIOLATION, TokenService
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
@@ -458,3 +458,19 @@ def test_only_the_backend_role_can_use_the_tables(pg_dsn: str) -> None:
         rows = cur.fetchall()
     assert len(rows) == 8
     assert all(row["backend"] and not row["visitor"] for row in rows)
+
+
+def test_a_used_grant_key_is_refused_with_the_code_the_backend_expects(pg_dsn: str) -> None:
+    user_id = uuid4()
+    grant = (
+        "insert into token_ledger (user_id, delta, reason, idempotency_key)"
+        " values (%s, 25, 'admin_grant', 'admin_grant:key:25')"
+    )
+    with psycopg.connect(pg_dsn, autocommit=True) as conn:
+        conn.execute(
+            "insert into auth.users (id, email) values (%s, 'grant@example.com')", (user_id,)
+        )
+        conn.execute(grant, (user_id,))
+        with pytest.raises(psycopg.errors.UniqueViolation) as repeated:
+            conn.execute(grant, (user_id,))
+    assert repeated.value.sqlstate == UNIQUE_VIOLATION
